@@ -41,6 +41,7 @@ from .intake_gated import (
 )
 
 from .instance import AceInstance
+from .extruder_move import extruder_move
 from .ace2_bus import Ace2BusSession
 from .endless_spool import EndlessSpool
 from .runout_monitor import RunoutMonitor
@@ -263,6 +264,7 @@ class AceManager:
                 protocol=protocol,
                 active_protocol_name=instance_config["active_protocol_name"],
                 target_usb_location=topology_entry.get("target_location"),
+                reserved_usb_locations=self._reserved_usb_locations(instance_num),
                 **shared_kwargs,
             )
 
@@ -1397,32 +1399,8 @@ class AceManager:
         toolhead = self.printer.lookup_object('toolhead')
         toolhead.wait_moves()
 
-    def _start_queued_toolhead_moves(self):
-        """Hand every queued move to the steppers now. Klipper otherwise
-        holds the newest ones back for its look-ahead, up to a second's
-        worth after an idle toolhead."""
-        self.printer.lookup_object('toolhead').get_last_move_time()
-
     def _extruder_move(self, length, speed, wait_for_move_end=False):
-        """Move extruder (relative) via motion planner, synchronously."""
-        if length == 0:
-            self.gcode.respond_info(
-                f"ACE[{self.instance_num}]: _extruder_move() -> Skipping zero-length move"
-            )
-            return
-
-        toolhead = self.printer.lookup_object('toolhead')
-        cur_pos = list(toolhead.get_position())  # [X, Y, Z, E]
-
-        new_pos = cur_pos[:]
-        new_pos[3] += length
-
-        toolhead.move(new_pos, speed)
-        # This move bypasses G-code: without the reset the next G1 drives
-        # the extruder back to the E position G-code still remembers.
-        self.printer.lookup_object('gcode_move').reset_last_position()
-        if wait_for_move_end:
-            toolhead.wait_moves()
+        extruder_move(self.printer, self.gcode, length, speed, wait_for_move_end)
 
     def route_to_tool(self, tool_index, feeder=FEEDER_EXTRUDER):
         """Announce which tool's filament is about to move in the toolhead.
@@ -1788,11 +1766,8 @@ class AceManager:
                         extruder_speed=retract_speed, park=park
                     )
                 else:
-                    # Start extruder retraction (10% faster for slack). Started
-                    # at once: left in the look-ahead it would only run after
-                    # the ACE retract below, which pulls against the gears.
+                    # Start extruder retraction (10% faster for slack).
                     self._extruder_move(-abs(retract_length), retract_speed * 1.10, wait_for_move_end=False)
-                    self._start_queued_toolhead_moves()
 
                     # Start ACE retraction — use the RDM early stop only when the
                     # RDM actually sees filament right now.  Its callback stops the
@@ -3962,10 +3937,12 @@ class AceManager:
         # listed yet, so binding instance 0 to it can permanently pin instance
         # 0 to the wrong physical unit for the whole session (there is no
         # re-resolution). Defer entirely instead - each serial manager then
-        # uses claim-protected, location-learning index fallback, which orders
-        # by the same physical position and self-corrects once the full chain
-        # is up. A shared-bus unit legitimately backs all remaining instances,
-        # so its presence already makes the mapping complete.
+        # uses claim-protected, location-learning index fallback. That
+        # fallback has the same blind spot: an instance that connects while
+        # an earlier unit is invisible binds and learns its sibling's unit
+        # for the session (open; ARCHITECTURE.md, topology step 4). A shared-bus unit legitimately
+        # backs all remaining instances, so its presence already makes the
+        # mapping complete.
         if len(resolution) < self.ace_count:
             if resolution:
                 self.gcode.respond_info(
@@ -3977,6 +3954,14 @@ class AceManager:
             return {}
 
         return resolution
+
+    def _reserved_usb_locations(self, instance_num):
+        """USB locations the topology bound to the other dedicated instances."""
+        return frozenset(
+            entry["target_location"]
+            for num, entry in self._topology_resolution.items()
+            if num != instance_num and not entry.get("shared_bus")
+        )
 
     def _create_instance_protocol(self, instance_config):
         """Create protocol adapter for this instance."""
@@ -4786,6 +4771,7 @@ class AceManager:
             serial_mgr=None,
             bus_session=None,
             target_usb_location=target,
+            reserved_usb_locations=self._reserved_usb_locations(instance.instance_num),
         )
         # Old manager here is the shared ACE2 one - only torn down if no other
         # instance still shares it (guarded inside the helper).
