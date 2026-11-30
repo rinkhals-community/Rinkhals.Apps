@@ -1,0 +1,4 @@
+<?xml version="1.0"?><component><api><prop name="height" type="string" default="#button_height_sm"/></api><view extends="lv_obj"
+        width="content" height="$height" style_radius="#border_radius" style_clip_corner="true" style_pad_all="0"
+        style_pad_gap="0" flex_flow="row" scrollable="false" style_border_width="1" style_border_color="#text_muted"
+        style_border_opa="60"/></component>

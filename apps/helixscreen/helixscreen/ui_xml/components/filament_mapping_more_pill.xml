@@ -3,4 +3,5 @@
         style_pad_left="#space_sm" style_pad_right="#space_sm" style_pad_top="#space_sm" style_pad_bottom="#space_sm"
         style_radius="#space_lg" style_bg_color="#elevated_bg" style_bg_opa="255" style_border_width="0"
         scrollable="false" clickable="false" event_bubble="true"><lv_label name="count_label"
-              text="" style_text_font="#font_body" style_text_color="#text_muted" clickable="false" event_bubble="true"/></view></component>
+              bind_text="filament_chip_more_text" style_text_font="#font_body" style_text_color="#text_muted"
+              clickable="false" event_bubble="true"/></view></component>

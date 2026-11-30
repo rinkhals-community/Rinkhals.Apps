@@ -1,0 +1,7 @@
+<?xml version="1.0"?><component><view name="print_status_panel"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#screen_bg" style_pad_all="0" style_border_width="0" flex_flow="column" clickable="true"><header_bar name="overlay_header"
+                title="Print Status" hide_action_icon="false" action_icon="folder"
+                action_icon_callback="on_print_status_files"/><lv_obj name="overlay_content"
+            width="100%" flex_grow="1" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
+            style_pad_bottom="#space_md" style_pad_gap="0" scrollable="false"><bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/><print_status_ultrawide_body name="print_status_body"/></lv_obj></view></component>

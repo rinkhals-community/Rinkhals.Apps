@@ -3,14 +3,8 @@
         style_pad_hor="#space_md" style_pad_ver="#space_sm" style_pad_gap="#space_md" style_radius="#space_sm"
         style_bg_color="#elevated_bg" style_bg_opa="255" scrollable="false" clickable="false"><lv_label name="tool_label"
               text="" align="center" style_text_font="#font_body" style_text_color="#text" clickable="false"
-              event_bubble="true"/><lv_obj name="intended_swatch"
-            width="#space_2xl" height="#space_2xl" style_radius="9999" style_bg_opa="255" style_bg_color="#text_muted"
-            style_border_width="1" style_border_color="#text_muted" style_border_opa="30" style_pad_all="0"
-            scrollable="false" clickable="false" event_bubble="true"/><lv_label name="arrow"
+              event_bubble="true"/><color_dot name="intended_swatch" size="#space_2xl" color="#text_muted"/><lv_label name="arrow"
               text="#icon_arrow_right" style_text_font="mdi_icons_24" style_text_color="#text_muted" clickable="false"
-              event_bubble="true"/><lv_obj name="seated_swatch"
-            width="#space_2xl" height="#space_2xl" hidden="true" style_radius="9999" style_bg_opa="255"
-            style_bg_color="#text_muted" style_border_width="1" style_border_color="#text_muted" style_border_opa="30"
-            style_pad_all="0" scrollable="false" clickable="false" event_bubble="true"/><lv_label name="empty_label"
-              hidden="true" text="EMPTY" translation_tag="EMPTY" style_text_font="#font_body"
-              style_text_color="#warning" clickable="false" event_bubble="true"/><icon name="severity_icon" src="check" size="sm" variant="success" flex_grow="1" style_text_align="right"/></view></component>
+              event_bubble="true"/><color_dot name="seated_swatch" size="#space_2xl" hidden="true"/><lv_label name="empty_label"
+              hidden="true" text="EMPTY" style_text_font="#font_body" style_text_color="#warning" clickable="false"
+              event_bubble="true"/><icon name="severity_icon" src="check" size="sm" variant="success" flex_grow="1" style_text_align="right"/></view></component>

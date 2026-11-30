@@ -1,0 +1,5 @@
+<?xml version="1.0"?><component><api><prop name="icon" type="string" default="pencil"/><prop name="selected_subject" type="string" default=""/><prop name="callback" type="string" default=""/><prop name="size" type="string" default="#swatch_grid_size"/><prop name="hit" type="string" default="#swatch_grid_gap_half"/><prop name="reach" type="string" default="#swatch_grid_ring_reach"/><prop name="ring" type="string" default="styles.grid_swatch_ring"/></api><view extends="color_swatch"
+        index="-2" fill="disc_rainbow" selected_subject="$selected_subject" callback="$callback" size="$size" hit="$hit"
+        reach="$reach" ring="$ring"><lv_obj width="50%"
+            height="50%" align="center" style_radius="9999" style_bg_opa="255" style_bg_color="#screen_bg"
+            style_border_width="0" clickable="false" event_bubble="true" scrollable="false"><icon src="$icon" size="xs" align="center" clickable="false" event_bubble="true"/></lv_obj></view></component>

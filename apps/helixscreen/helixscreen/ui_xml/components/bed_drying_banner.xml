@@ -1,0 +1,4 @@
+<?xml version="1.0"?><component><view name="bed_drying_banner"
+        width="100%" height="content" flex_flow="row" style_pad_all="#space_xs" style_pad_gap="#space_sm"
+        style_bg_opa="40" style_bg_color="#warning" style_flex_cross_place="center" scrollable="false" clickable="true"
+        hidden="true"><bind_flag_if_eq subject="bed_drying_state" flag="hidden" ref_value="0"/><icon src="heat_wave" size="xs"/><text_small name="bed_drying_banner_text" bind_text="bed_drying_text" flex_grow="1" long_mode="dots"/><event_cb trigger="clicked" callback="on_bed_drying_banner_clicked"/></view></component>

@@ -1,0 +1,4 @@
+<?xml version="1.0"?><component><api><prop name="choice" type="string" default=""/><prop name="text_subject" type="string" default=""/></api><view extends="lv_obj"
+        width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="#space_md"
+        style_pad_gap="#space_md" style_radius="#space_sm" scrollable="false" clickable="true"><style name="styles.picker_row_base"/><style name="styles.press_wash" selector="pressed"/><text_body name="slot_label"
+               flex_grow="1" bind_text="$text_subject" long_mode="dots" clickable="false" event_bubble="true"/><event_cb trigger="clicked" callback="filament_picker_row_cb" user_data="$choice"/></view></component>

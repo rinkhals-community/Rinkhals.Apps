@@ -1,0 +1,5 @@
+<?xml version="1.0"?><component><view name="catalog_empty_row"
+        extends="lv_obj" width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
+        style_pad_hor="#space_md" style_pad_ver="#space_lg" style_bg_opa="0" scrollable="false" clickable="false"><lv_label name="empty_label"
+              width="100%" text="Nothing starred yet. Tap the star on a filament to add it here." long_mode="wrap"
+              style_text_align="center" style_text_font="#font_body" style_text_color="#text_muted" clickable="false"/></view></component>

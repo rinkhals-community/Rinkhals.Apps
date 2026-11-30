@@ -1,0 +1,6 @@
+<?xml version="1.0"?><component><styles><style name="tool_badge_firmware" bg_color="#text_muted"/><style name="tool_badge_override" bg_color="#warning"/></styles><view extends="lv_obj"
+        width="content" height="#ams_slot_tool_badge_h" style_min_width="#ams_slot_tool_badge_min_w"
+        style_radius="#ams_slot_tool_badge_radius" style_bg_opa="#ams_slot_tool_badge_opa" style_border_width="0"
+        style_pad_left="#ams_slot_badge_pad_h" style_pad_right="#ams_slot_badge_pad_h" style_pad_top="0"
+        style_pad_bottom="0" scrollable="false" clickable="false" event_bubble="true"><style name="tool_badge_firmware"/><style name="tool_badge_override" selector="user_1"/><text_small name="tool_badge_label"
+                text="" align="center" style_text_color="#text" clickable="false" event_bubble="true"/></view></component>

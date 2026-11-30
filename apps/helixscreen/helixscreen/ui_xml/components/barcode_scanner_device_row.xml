@@ -4,5 +4,4 @@
             flex_grow="1" flex_flow="column" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
             style_pad_all="0" scrollable="false" clickable="false" event_bubble="true"><text_body text="$row_label" style_text_align="left" clickable="false" event_bubble="true"/><text_small text="$row_sublabel"
                   style_text_color="#text_muted" style_text_align="left" clickable="false" event_bubble="true"/></lv_obj><icon name="selected_check"
-          src="check" size="md" variant="accent" hidden="$hide_check" clickable="false" event_bubble="true"/><ui_button name="btn_forget"
-               width="100" text="Forget" translation_tag="Forget" variant="secondary" hidden="$hide_forget"><event_cb trigger="clicked" callback="on_bs_row_forget"/></ui_button></view></component>
+          src="check" size="md" variant="accent" hidden="$hide_check" clickable="false" event_bubble="true"/><ui_button name="btn_forget" width="100" text="Forget" variant="secondary" hidden="$hide_forget"><event_cb trigger="clicked" callback="on_bs_row_forget"/></ui_button></view></component>

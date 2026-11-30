@@ -1,0 +1,1 @@
+<?xml version="1.0"?><component><view name="context_backdrop" extends="context_menu_backdrop"><context_menu_card title="Sensor Source"><filament_source_row label="Auto" value="0"/><filament_source_row label="Runout Sensor" value="1"/><filament_source_row label="Toolhead Sensor" value="2"/><filament_source_row label="Entry Sensor" value="3"/></context_menu_card></view></component>

@@ -1,0 +1,4 @@
+<?xml version="1.0"?><component><api><prop name="size" type="string" default="16"/><prop name="active" type="boolean" default="false"/></api><styles><style name="lane_badge_idle" bg_color="#ams_badge_bg"/><style name="lane_badge_active" bg_color="#success"/></styles><view extends="lv_obj"
+        width="$size" height="$size" align="bottom_right" x="-2" y="-2" style_radius="32767" style_bg_opa="255"
+        style_border_width="1" style_border_color="#card_bg" style_pad_all="0" scrollable="false" event_bubble="true"
+        checked="$active"><style name="lane_badge_idle"/><style name="lane_badge_active" selector="checked"/><text_xs name="lane_badge_label" text="" align="center" event_bubble="true"/></view></component>

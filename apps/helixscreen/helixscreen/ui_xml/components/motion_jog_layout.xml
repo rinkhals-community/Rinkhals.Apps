@@ -1,0 +1,3 @@
+<?xml version="1.0"?><component><view name="motion_jog_layout"
+        extends="lv_obj" width="100%" height="100%" style_pad_all="0" style_border_opa="0" style_bg_opa="0"
+        scrollable="false"><if cond="settings_motion_layout eq 1"><motion_jog_arrows/></if><if cond="settings_motion_layout eq 2"><motion_jog_arrows_home/></if><if cond="settings_motion_layout eq 3"><motion_jog_rows/></if></view></component>

@@ -1,0 +1,7 @@
+<?xml version="1.0"?><component><view name="preset_spool"
+        extends="ui_button" width="0" height="content" flex_grow="1" style_min_height="#touch_target_min"
+        layout="column" state_trickle="true" style_pad_ver="#space_xxs" style_pad_hor="#space_xxs" style_pad_gap="0"
+        hidden="true"><bind_style name="styles.heat_blocked" subject="ams_nozzle_heat_blocked" ref_value="1"/><event_cb trigger="clicked" callback="on_filament_preset_spool"/><text_body name="spool_preset_label" width="100%" text="" style_text_align="center" long_mode="dots"/><event_cb trigger="size_changed" callback="filament_preset_fit_temps"/><text_small name="preset_temps"
+                text="" style_text_align="center" style_text_color="#text_muted" long_mode="clip" style_max_width="100%"><event_cb trigger="size_changed" callback="filament_preset_fit_temps"/></text_small><text_small name="preset_nozzle_temp"
+                text="" style_text_align="center" style_text_color="#text_muted" long_mode="clip" style_max_width="100%"
+                hidden="true"/></view></component>

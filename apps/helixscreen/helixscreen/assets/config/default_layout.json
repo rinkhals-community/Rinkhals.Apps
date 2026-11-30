@@ -1,279 +1,2033 @@
 {
-  "_comment": "Default widget layout anchors. Widgets not listed here are auto-placed. Two dimensions: LAYOUT VARIANT then BREAKPOINT. 'anchors' is the base (landscape) table; 'variants' holds per-layout overrides keyed exactly like the ui_xml/ override directories and resolved most-specific-first via LayoutManager::variant_chain() \u2014 a PORTRAIT panel takes variants.portrait, a TINY_PORTRAIT panel takes variants.tiny_portrait then variants.portrait, and anything unmatched falls back to 'anchors'. Breakpoint keys are named, not indexed: micro(0), tiny(1), small(2), medium(3), large(4), xlarge(5), xxlarge(6) \u2014 see include/ui_breakpoint.h. Missing tiers fall back (micro->tiny->small, xlarge->large, xxlarge->xlarge->large), which is why the landscape table below defines no 'micro' or 'xxlarge' placements. The tiny/small tiers (480x272 through 480x460 \u2014 the Creality K1 family, and micro panels that fall through to them) are authored against the SAME 6 columns as medium: an earlier table gave print_status and tips 2 columns there, which left the right-hand third of the grid unreachable and cost a 480x400 panel a quarter of its dashboard.",
+  "_comment": "Default home layouts, in half-cell tracks (TRACKS_PER_CELL = 2), authored per tier against the square-cell track counts. Placement keys are a tier (micro, tiny, small, medium, large, xlarge, xxlarge; include/ui_breakpoint.h) or a tier on one measured grid ('<tier>@<cols>x<rows>'), which wins over the bare tier on that grid. 'anchors' is the landscape table; 'variants' holds per-layout tables keyed by LayoutManager::variant_chain(). Any key may also name a capability subject ('<tier>+<subject>', '<tier>@<cols>x<rows>+<subject>'): while that subject is non-zero it wins over the same key without it, in placements, slot regions, 'disabled' and 'gaps' alike. A tool changer ('+ams_is_tool_changer') places no temperature tiles, since the tool switcher shows each tool's temperature and the printer image's chips show the bed; the space they leave is a declared gap, beside the printer image wherever the tier's arrangement allows. A fixed anchor sits where its key says. A 'slot' fills its region with the first alternative that fits and whose lead cell has a qualifying candidate (gate open, every 'requires' subject non-zero, not already placed); the last alternative is taken whenever it fits. Each cell takes the first qualifying candidate of its list, so cells sharing a list fill in the order they are written and any cell left over stays empty; slots resolve in table order. 'at' is [col, row, colspan, rowspan] relative to the region. Candidate lists hold only hardware- or capability-gated widgets, so a printer without the hardware gets an empty cell, never a stand-in. Widgets not placed are auto-placed at their registry default_enabled, so 'disabled' switches a default-enabled widget off where a tier has no room for it. 'gaps' lists, per placement key, the [col, row, colspan, rowspan] blocks left empty on purpose: every track is a tile, a declared gap, or a slot cell with no qualifying candidate (tests/unit/test_default_layout.cpp coverage case). The resolver does not read 'gaps'. 'version' goes into the resolver signature: raise it whenever a change to this file should reach layouts that are still an unedited default, since only a changed signature re-resolves one.",
+  "version": 1,
+  "candidate_lists": {
+    "ENV_FIL": [
+      "filament",
+      "led",
+      "dryer",
+      {
+        "id": "chamber_temperature",
+        "requires": [
+          "printer_is_enclosed"
+        ]
+      },
+      {
+        "id": "active_spool",
+        "requires": [
+          "printer_has_spoolman"
+        ]
+      }
+    ]
+  },
   "anchors": [
     {
       "id": "printer_image",
       "placements": {
-        "tiny": {
+        "micro": {
           "col": 0,
           "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "small": {
-          "col": 0,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "medium": {
-          "col": 0,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "large": {
-          "col": 0,
-          "row": 0,
-          "colspan": 3,
-          "rowspan": 3
-        },
-        "xlarge": {
-          "col": 0,
-          "row": 0,
-          "colspan": 3,
-          "rowspan": 3
-        }
-      }
-    },
-    {
-      "id": "print_status",
-      "placements": {
-        "tiny": {
-          "col": 2,
-          "row": 0,
-          "colspan": 4,
-          "rowspan": 2
-        },
-        "small": {
-          "col": 2,
-          "row": 0,
-          "colspan": 4,
-          "rowspan": 2
-        },
-        "medium": {
-          "col": 0,
-          "row": 2,
-          "colspan": 3,
-          "rowspan": 2
-        },
-        "large": {
-          "col": 0,
-          "row": 3,
-          "colspan": 3,
-          "rowspan": 2
-        },
-        "xlarge": {
-          "col": 0,
-          "row": 3,
-          "colspan": 3,
-          "rowspan": 2
-        }
-      }
-    },
-    {
-      "id": "tips",
-      "placements": {
-        "tiny": {
-          "col": 0,
-          "row": 3,
           "colspan": 6,
-          "rowspan": 1
+          "rowspan": 4
+        },
+        "tiny": {
+          "col": 0,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 4
         },
         "small": {
           "col": 0,
-          "row": 3,
-          "colspan": 6,
-          "rowspan": 1
-        },
-        "medium": {
-          "col": 2,
           "row": 0,
           "colspan": 4,
-          "rowspan": 2
+          "rowspan": 4
+        },
+        "medium": {
+          "col": 0,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 4
         },
         "large": {
-          "col": 3,
+          "col": 0,
           "row": 0,
-          "colspan": 5,
-          "rowspan": 2
+          "colspan": 4,
+          "rowspan": 4
         },
         "xlarge": {
-          "col": 3,
+          "col": 0,
           "row": 0,
-          "colspan": 5,
-          "rowspan": 2
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xxlarge": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 6
+        },
+        "medium+ams_is_tool_changer": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "large+ams_is_tool_changer": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "xlarge+ams_is_tool_changer": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
         }
       }
     },
     {
       "id": "temperature",
       "placements": {
-        "tiny": {
+        "micro": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "micro@8x6": {
           "col": 0,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny": {
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "small": {
-          "col": 0,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "medium": {
-          "col": 3,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "large": {
-          "col": 3,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "xlarge": {
-          "col": 3,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 16,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         }
       }
     },
     {
       "id": "bed_temperature",
       "placements": {
+        "micro": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "micro@8x6": {
+          "col": 2,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
         "tiny": {
-          "col": 1,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "small": {
-          "col": 1,
-          "row": 2,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "medium": {
-          "col": 3,
-          "row": 3,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "large": {
-          "col": 3,
-          "row": 3,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         },
         "xlarge": {
-          "col": 3,
-          "row": 3,
-          "colspan": 1,
-          "rowspan": 1
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 18,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         }
       }
-    }
-  ],
-  "variants": {
-    "_comment": "PORTRAIT. The grid is cols = clamp(width/160, 2, 16) by rows = clamp(height/120, 3, 16), so the breakpoint \u2014 taken from the CRAMPED axis, i.e. the width \u2014 fixes the column count while the row count varies hugely with panel height: 480x800 is 3x6, 320x1480 is 2x12. Every anchor therefore starts at col 0 and spans the full width, so the manager's colspan clamp degrades it to a narrower full-width band instead of leaving a gap beside it. Rows stay in the top of the shortest grid each tier can produce, so the auto-placed widgets underneath always have room. 'tips' is deliberately absent, and off by default in portrait: it is authored 4 columns wide and cannot go below 2, so on a 2-3 column grid it costs a third to a half of a row for rotating hints.",
-    "portrait": [
-      {
-        "id": "printer_image",
-        "placements": {
-          "micro": {
-            "col": 0,
-            "row": 0,
-            "colspan": 2,
-            "rowspan": 2
-          },
-          "tiny": {
-            "col": 0,
-            "row": 0,
-            "colspan": 2,
-            "rowspan": 3
-          },
-          "small": {
-            "col": 0,
-            "row": 0,
-            "colspan": 2,
-            "rowspan": 2
-          },
-          "medium": {
-            "col": 0,
-            "row": 0,
-            "colspan": 3,
-            "rowspan": 2
-          },
-          "large": {
-            "col": 0,
-            "row": 0,
-            "colspan": 3,
-            "rowspan": 2
-          },
-          "xlarge": {
-            "col": 0,
-            "row": 0,
-            "colspan": 4,
-            "rowspan": 3
-          },
-          "xxlarge": {
-            "col": 0,
-            "row": 0,
-            "colspan": 4,
-            "rowspan": 3
-          }
+    },
+    {
+      "id": "fan_stack",
+      "placements": {
+        "micro": {
+          "col": 6,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny": {
+          "col": 4,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "small": {
+          "col": 4,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "medium": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 20,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "micro+ams_is_tool_changer": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny+ams_is_tool_changer": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "small+ams_is_tool_changer": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        }
+      }
+    },
+    {
+      "id": "notifications",
+      "placements": {
+        "micro": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "micro@8x6": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "small": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "medium": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 22,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        }
+      }
+    },
+    {
+      "id": "print_status",
+      "config": {
+        "layout_style": "detailed"
+      },
+      "placements": {
+        "micro": {
+          "col": 0,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "micro@8x6": {
+          "col": 0,
+          "row": 2,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "tiny": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "small": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "medium": {
+          "col": 0,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "large": {
+          "col": 0,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "xlarge": {
+          "col": 0,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "xxlarge": {
+          "col": 6,
+          "row": 0,
+          "colspan": 10,
+          "rowspan": 6
+        }
+      }
+    },
+    {
+      "id": "temp_graph",
+      "placements": {
+        "micro": {
+          "col": 8,
+          "row": 4,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "medium": {
+          "col": 8,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 6
+        },
+        "large": {
+          "col": 12,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xlarge": {
+          "col": 12,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xxlarge": {
+          "col": 0,
+          "row": 6,
+          "colspan": 16,
+          "rowspan": 6
+        },
+        "medium+ams_is_tool_changer": {
+          "col": 8,
+          "row": 4,
+          "colspan": 4,
+          "rowspan": 4
+        }
+      }
+    },
+    {
+      "id": "tips",
+      "placements": {
+        "small": {
+          "col": 0,
+          "row": 8,
+          "colspan": 10,
+          "rowspan": 2
+        },
+        "large": {
+          "col": 0,
+          "row": 8,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xlarge": {
+          "col": 0,
+          "row": 8,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 0,
+          "row": 12,
+          "colspan": 16,
+          "rowspan": 2
+        }
+      }
+    },
+    {
+      "slot": "tool_strip",
+      "placements": {
+        "large": {
+          "col": 8,
+          "row": 2,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xlarge": {
+          "col": 8,
+          "row": 2,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 16,
+          "row": 8,
+          "colspan": 8,
+          "rowspan": 2
         }
       },
-      {
-        "id": "print_status",
-        "placements": {
-          "micro": {
-            "col": 0,
-            "row": 2,
-            "colspan": 2,
-            "rowspan": 2
-          },
-          "tiny": {
-            "col": 0,
-            "row": 3,
-            "colspan": 2,
-            "rowspan": 3
-          },
-          "small": {
-            "col": 0,
-            "row": 2,
-            "colspan": 2,
-            "rowspan": 2
-          },
-          "medium": {
-            "col": 0,
-            "row": 2,
-            "colspan": 3,
-            "rowspan": 2
-          },
-          "large": {
-            "col": 0,
-            "row": 2,
-            "colspan": 3,
-            "rowspan": 2
-          },
-          "xlarge": {
-            "col": 0,
-            "row": 3,
-            "colspan": 4,
-            "rowspan": 2
-          },
-          "xxlarge": {
-            "col": 0,
-            "row": 3,
-            "colspan": 4,
-            "rowspan": 3
-          }
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": [
+                {
+                  "id": "tool_switcher",
+                  "requires": [
+                    "ams_is_tool_changer"
+                  ]
+                }
+              ],
+              "at": [
+                0,
+                0,
+                8,
+                2
+              ]
+            }
+          ]
         }
-      }
+      ]
+    },
+    {
+      "slot": "spool_env",
+      "placements": {
+        "micro": {
+          "col": 8,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "micro@8x6": {
+          "col": 4,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "small": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "large": {
+          "col": 8,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xlarge": {
+          "col": 8,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xxlarge": {
+          "col": 16,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        }
+      },
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": [
+                {
+                  "id": "tool_switcher",
+                  "requires": [
+                    "ams_is_tool_changer"
+                  ]
+                }
+              ],
+              "at": [
+                0,
+                0,
+                4,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "ams"
+              ],
+              "at": [
+                0,
+                0,
+                4,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                2,
+                0,
+                2,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "ams",
+                "filament",
+                "led",
+                "dryer",
+                {
+                  "id": "chamber_temperature",
+                  "requires": [
+                    "printer_is_enclosed"
+                  ]
+                },
+                {
+                  "id": "active_spool",
+                  "requires": [
+                    "printer_has_spoolman"
+                  ]
+                }
+              ],
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slot": "spool_env_rl",
+      "placements": {
+        "medium": {
+          "col": 4,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "medium+ams_is_tool_changer": {
+          "col": 8,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        }
+      },
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": [
+                {
+                  "id": "tool_switcher",
+                  "requires": [
+                    "ams_is_tool_changer"
+                  ]
+                }
+              ],
+              "at": [
+                0,
+                0,
+                4,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "ams"
+              ],
+              "at": [
+                0,
+                0,
+                4,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                2,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slot": "readout_1",
+      "placements": {
+        "xxlarge": {
+          "col": 20,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        }
+      },
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slot": "readout_2",
+      "placements": {
+        "xxlarge": {
+          "col": 22,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        }
+      },
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slot": "mesh",
+      "placements": {
+        "large": {
+          "col": 8,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xlarge": {
+          "col": 8,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xxlarge": {
+          "col": 16,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 4
+        }
+      },
+      "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": [
+                "bed_mesh_tile"
+              ],
+              "at": [
+                0,
+                0,
+                8,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "bed_mesh_tile"
+              ],
+              "at": [
+                0,
+                0,
+                8,
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "bed_mesh_tile"
+              ],
+              "at": [
+                0,
+                0,
+                4,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "disabled": {
+    "micro": [
+      "tips"
+    ],
+    "micro@8x6": [
+      "tips",
+      "temp_graph",
+      "printer_image",
+      "fan_stack"
+    ],
+    "tiny": [
+      "tips",
+      "temp_graph"
+    ],
+    "small": [
+      "temp_graph"
+    ],
+    "medium": [
+      "tips"
+    ],
+    "micro+ams_is_tool_changer": [
+      "tips",
+      "temperature",
+      "bed_temperature"
+    ],
+    "tiny+ams_is_tool_changer": [
+      "tips",
+      "temp_graph",
+      "temperature",
+      "bed_temperature"
+    ],
+    "small+ams_is_tool_changer": [
+      "temp_graph",
+      "temperature",
+      "bed_temperature"
+    ],
+    "medium+ams_is_tool_changer": [
+      "tips",
+      "temperature",
+      "bed_temperature"
+    ],
+    "large+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xlarge+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xxlarge+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
     ]
+  },
+  "gaps": {
+    "large": [
+      [
+        4,
+        2,
+        4,
+        2
+      ],
+      [
+        8,
+        4,
+        8,
+        2
+      ]
+    ],
+    "xlarge": [
+      [
+        4,
+        2,
+        4,
+        2
+      ],
+      [
+        8,
+        4,
+        8,
+        2
+      ]
+    ],
+    "xxlarge": [
+      [
+        16,
+        10,
+        8,
+        4
+      ]
+    ],
+    "micro@8x6": [],
+    "micro+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        2,
+        4
+      ]
+    ],
+    "tiny+ams_is_tool_changer": [
+      [
+        4,
+        0,
+        2,
+        4
+      ]
+    ],
+    "small+ams_is_tool_changer": [
+      [
+        4,
+        0,
+        2,
+        4
+      ]
+    ],
+    "medium+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        2,
+        4
+      ]
+    ],
+    "large+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        2,
+        4
+      ],
+      [
+        8,
+        4,
+        8,
+        2
+      ]
+    ],
+    "xlarge+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        2,
+        4
+      ],
+      [
+        8,
+        4,
+        8,
+        2
+      ]
+    ],
+    "xxlarge+ams_is_tool_changer": [
+      [
+        16,
+        0,
+        4,
+        2
+      ],
+      [
+        16,
+        10,
+        8,
+        4
+      ]
+    ]
+  },
+  "variants": {
+    "_comment": "Per-layout tables. Notifications sit in the top-right corner of every one. Slots whose cells may come up empty sit beside a declared gap or at an edge, so a printer with less hardware shows one calm empty block rather than a hole between two tiles.",
+    "ultrawide": {
+      "_comment": "ULTRAWIDE (1480x320 -> 36x8 tracks, 1920x440 -> 46x10). Two bands. Top: the printer image at the left, a deliberate empty span, then the readout cluster at the right edge with notifications in the corner; its slot cells fill from the right so any left unfilled join the empty span. Bottom: print status on the left half, the temperature graph on the right half. Only tiny and small are authored: micro falls back to tiny, and every shipping ultrawide panel has a narrow axis of 320 or 440.",
+      "anchors": [
+        {
+          "id": "printer_image",
+          "placements": {
+            "tiny": {
+              "col": 0,
+              "row": 0,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "small": {
+              "col": 0,
+              "row": 0,
+              "colspan": 8,
+              "rowspan": 4
+            }
+          }
+        },
+        {
+          "id": "temperature",
+          "placements": {
+            "tiny": {
+              "col": 28,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 38,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "bed_temperature",
+          "placements": {
+            "tiny": {
+              "col": 30,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 40,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "fan_stack",
+          "placements": {
+            "tiny": {
+              "col": 32,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 42,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "notifications",
+          "placements": {
+            "tiny": {
+              "col": 34,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 44,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "print_status",
+          "config": {
+            "layout_style": "detailed"
+          },
+          "placements": {
+            "tiny": {
+              "col": 0,
+              "row": 4,
+              "colspan": 18,
+              "rowspan": 4
+            },
+            "small": {
+              "col": 0,
+              "row": 4,
+              "colspan": 23,
+              "rowspan": 6
+            }
+          }
+        },
+        {
+          "id": "temp_graph",
+          "placements": {
+            "tiny": {
+              "col": 18,
+              "row": 4,
+              "colspan": 18,
+              "rowspan": 4
+            },
+            "small": {
+              "col": 23,
+              "row": 4,
+              "colspan": 23,
+              "rowspan": 6
+            }
+          }
+        },
+        {
+          "slot": "readout_1",
+          "placements": {
+            "tiny": {
+              "col": 34,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 44,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slot": "readout_2",
+          "placements": {
+            "tiny": {
+              "col": 32,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 42,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slot": "spool_env_rl",
+          "placements": {
+            "tiny": {
+              "col": 28,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 38,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": [
+                    "ams"
+                  ],
+                  "at": [
+                    0,
+                    0,
+                    4,
+                    2
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    2,
+                    0,
+                    2,
+                    2
+                  ]
+                },
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "disabled": {
+        "tiny": [
+          "tips"
+        ],
+        "small": [
+          "tips"
+        ]
+      },
+      "gaps": {
+        "tiny": [
+          [
+            8,
+            0,
+            20,
+            4
+          ]
+        ],
+        "small": [
+          [
+            8,
+            0,
+            30,
+            4
+          ]
+        ]
+      }
+    },
+    "portrait": {
+      "_comment": "PORTRAIT. Full-width bands: the printer image beside a block of readouts (notifications top-right), tips, print status, then the graph and a bottom row. The tall grids (320x1480, 440x1920, 1080x2400) end in a declared empty block below the bed mesh; on 320x1480 the readout pair sits at its top edge, so an unfilled readout cell joins that block.",
+      "anchors": [
+        {
+          "id": "printer_image",
+          "placements": {
+            "micro": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "tiny": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "small": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "medium": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "large": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "xlarge": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "xxlarge": {
+              "col": 0,
+              "row": 0,
+              "colspan": 6,
+              "rowspan": 6
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
+            },
+            "small@10x44": {
+              "col": 0,
+              "row": 0,
+              "colspan": 6,
+              "rowspan": 6
+            }
+          }
+        },
+        {
+          "id": "temperature",
+          "placements": {
+            "micro": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 4,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small@10x44": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "bed_temperature",
+          "placements": {
+            "micro": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 4,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small@10x44": {
+              "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "fan_stack",
+          "placements": {
+            "micro": {
+              "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 10,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small@10x44": {
+              "col": 8,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "notifications",
+          "placements": {
+            "micro": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 12,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "small@10x44": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "tips",
+          "placements": {
+            "micro": {
+              "col": 0,
+              "row": 4,
+              "colspan": 8,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 0,
+              "row": 4,
+              "colspan": 10,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 0,
+              "row": 4,
+              "colspan": 8,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 0,
+              "row": 4,
+              "colspan": 10,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 0,
+              "row": 4,
+              "colspan": 10,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 0,
+              "row": 12,
+              "colspan": 14,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 4,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "small@10x44": {
+              "col": 0,
+              "row": 6,
+              "colspan": 10,
+              "rowspan": 2
+            }
+          }
+        },
+        {
+          "id": "print_status",
+          "config": {
+            "layout_style": "detailed"
+          },
+          "placements": {
+            "micro": {
+              "col": 0,
+              "row": 6,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "tiny": {
+              "col": 0,
+              "row": 4,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "small": {
+              "col": 0,
+              "row": 6,
+              "colspan": 10,
+              "rowspan": 4
+            },
+            "medium": {
+              "col": 0,
+              "row": 6,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "large": {
+              "col": 0,
+              "row": 6,
+              "colspan": 10,
+              "rowspan": 6
+            },
+            "xlarge": {
+              "col": 0,
+              "row": 6,
+              "colspan": 10,
+              "rowspan": 6
+            },
+            "xxlarge": {
+              "col": 0,
+              "row": 6,
+              "colspan": 14,
+              "rowspan": 6
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 8,
+              "colspan": 8,
+              "rowspan": 6
+            },
+            "small@10x44": {
+              "col": 0,
+              "row": 8,
+              "colspan": 10,
+              "rowspan": 6
+            }
+          }
+        },
+        {
+          "id": "temp_graph",
+          "placements": {
+            "micro": {
+              "col": 0,
+              "row": 10,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 0,
+              "row": 8,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 0,
+              "row": 10,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 0,
+              "row": 12,
+              "colspan": 10,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 0,
+              "row": 12,
+              "colspan": 10,
+              "rowspan": 4
+            },
+            "xxlarge": {
+              "col": 0,
+              "row": 14,
+              "colspan": 14,
+              "rowspan": 6
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 14,
+              "colspan": 8,
+              "rowspan": 8
+            },
+            "small@10x44": {
+              "col": 0,
+              "row": 14,
+              "colspan": 10,
+              "rowspan": 8
+            },
+            "xxlarge@14x32": {
+              "col": 0,
+              "row": 14,
+              "colspan": 14,
+              "rowspan": 8
+            }
+          }
+        },
+        {
+          "slot": "spool_env",
+          "placements": {
+            "micro": {
+              "col": 4,
+              "row": 10,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "tiny": {
+              "col": 4,
+              "row": 8,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "small": {
+              "col": 6,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 4,
+              "row": 10,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "large": {
+              "col": 6,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 6,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "xxlarge": {
+              "col": 6,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "small@10x44": {
+              "col": 6,
+              "row": 4,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 28,
+              "colspan": 4,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": [
+                    "ams"
+                  ],
+                  "at": [
+                    0,
+                    0,
+                    4,
+                    2
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                },
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    2,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slot": "readout_1",
+          "placements": {
+            "xxlarge": {
+              "col": 10,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slot": "readout_2",
+          "placements": {
+            "xxlarge": {
+              "col": 12,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": "ENV_FIL",
+                  "at": [
+                    0,
+                    0,
+                    2,
+                    2
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slot": "mesh",
+          "placements": {
+            "xxlarge": {
+              "col": 0,
+              "row": 20,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "xxlarge@14x32": {
+              "col": 0,
+              "row": 22,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "tiny@8x34": {
+              "col": 0,
+              "row": 22,
+              "colspan": 8,
+              "rowspan": 6
+            },
+            "small@10x44": {
+              "col": 0,
+              "row": 22,
+              "colspan": 8,
+              "rowspan": 6
+            }
+          },
+          "alternatives": [
+            {
+              "cells": [
+                {
+                  "candidates": [
+                    "bed_mesh_tile"
+                  ],
+                  "at": [
+                    0,
+                    0,
+                    8,
+                    6
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "candidates": [
+                    "bed_mesh_tile"
+                  ],
+                  "at": [
+                    0,
+                    0,
+                    8,
+                    4
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "candidates": [
+                    "bed_mesh_tile"
+                  ],
+                  "at": [
+                    0,
+                    0,
+                    4,
+                    4
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "disabled": {
+        "micro": [],
+        "tiny": [
+          "tips"
+        ],
+        "tiny@8x34": []
+      },
+      "gaps": {
+        "xxlarge": [
+          [
+            6,
+            4,
+            8,
+            2
+          ],
+          [
+            8,
+            20,
+            6,
+            4
+          ]
+        ],
+        "xxlarge@14x32": [
+          [
+            6,
+            4,
+            8,
+            2
+          ],
+          [
+            8,
+            22,
+            6,
+            4
+          ],
+          [
+            0,
+            26,
+            14,
+            6
+          ]
+        ],
+        "tiny@8x34": [
+          [
+            4,
+            28,
+            4,
+            2
+          ],
+          [
+            0,
+            30,
+            8,
+            4
+          ]
+        ],
+        "small@10x44": [
+          [
+            8,
+            22,
+            2,
+            6
+          ],
+          [
+            0,
+            28,
+            10,
+            16
+          ]
+        ]
+      }
+    }
   }
 }

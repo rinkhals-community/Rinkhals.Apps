@@ -1,0 +1,6 @@
+<?xml version="1.0"?><component><api><prop name="labels" type="string" default="_row"/><prop name="size" type="string" default="tool_row_cell"/></api><view extends="lv_obj"
+        width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="2" style_radius="#border_radius"
+        style_clip_corner="true" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false"><event_cb trigger="size_changed" callback="tool_target_row_resized" user_data="$labels"/><repeat count="tool_switcher_heads"><tool_switcher_segment name="tool_target_cell_${i}"
+                             width="0" index="${i}" flex_grow="1" size="$size" band_h="tool_row_band_h"
+                             band_labelled="tool_row_off" two_line="tool_row_off" label_key="$labels"
+                             state_key="_target_state" blocked="tool_row_off" callback="tool_target_segment_cb"/></repeat></view></component>
