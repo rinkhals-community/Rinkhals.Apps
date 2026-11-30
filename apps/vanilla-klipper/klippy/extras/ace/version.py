@@ -70,6 +70,17 @@ def _read_git_files(repo_root):
         return None
 
 
+def _read_version_file(repo_root):
+    """A copy without git metadata, as packaged for Rinkhals, carries its
+    version in extras/ace/.version instead. Returns the line or None."""
+    try:
+        with open(os.path.join(repo_root, "extras", "ace", ".version")) as f:
+            version = f.read().strip()
+        return version or None
+    except Exception:
+        return None
+
+
 def get_driver_version(repo_root=None):
     """One-line driver version: ``<commit> (<branch>[, dirty]) at <path>``.
 
@@ -89,5 +100,9 @@ def get_driver_version(repo_root=None):
     if file_info is not None:
         commit, branch = file_info
         return f"{commit} ({branch}) at {root}"
+
+    version = _read_version_file(root)
+    if version is not None:
+        return f"{version} at {root}"
 
     return f"unknown at {root}"

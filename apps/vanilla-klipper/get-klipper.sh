@@ -61,6 +61,14 @@ rm -rf "$APP/klippy/extras/ace"
 cp -pr "$ACEPRO/extras/ace" "$APP/klippy/extras/ace"
 cp -p "$ACEPRO/extras/temperature_ace.py" "$ACEPRO/extras/virtual_pins.py" "$APP/klippy/extras/"
 
+# Tell the ACE driver which version it is. Like Klipper, it works that out from
+# a git checkout and logged "ACEPRO driver unknown" for the copy we ship, so
+# acepro.patch makes it read extras/ace/.version when there is no git metadata.
+# Same form as from a checkout: short commit, then the branch app.json tracks
+(cd "$APP" && patch -p0 < acepro.patch)
+ACEPRO_BRANCH=$(sed -n 's|.*"repo": *"Kobra-S1/ACEPRO", *"branch": *"\([^"]*\)".*|\1|p' "$APP/app.json")
+echo "$(echo "$ACEPRO_VERSION" | cut -c1-8) (${ACEPRO_BRANCH:-dev})" > "$APP/klippy/extras/ace/.version"
+
 # ACE status dashboard, deployed to Moonraker and Mainsail at runtime by app_real.sh
 rm -rf "$APP/ace_status_integration"
 cp -pr "$ACEPRO/ace_status_integration" "$APP/ace_status_integration"
