@@ -35,6 +35,7 @@ from .config import (
 from .protocol import create_protocol_adapter, normalize_protocol_name, resolve_protocol_name
 from .serial_manager import AceSerialManager
 from .intake_gated import STRATEGY_SENSOR_PUSH
+from .extruder_move import extruder_move
 
 # After a stop_feed_assist the ACE's reported status is trusted only this
 # much later.
@@ -103,6 +104,7 @@ class AceInstance:
         serial_mgr=None,
         bus_session=None,
         target_usb_location=None,
+        reserved_usb_locations=(),
     ):
         """
         Initialize ACE instance.
@@ -116,6 +118,9 @@ class AceInstance:
                 bound to, as resolved from daisy-chain topology order by
                 AceManager. Ignored when `serial_mgr` is already provided
                 (shared-bus instances build their AceSerialManager elsewhere).
+            reserved_usb_locations: Locations bound to the other dedicated
+                instances, never taken by this instance's port fallback.
+                Ignored with `serial_mgr`, like `target_usb_location`.
         """
         self.variables = {}
         self.SLOT_COUNT = SLOTS_PER_ACE
@@ -222,6 +227,7 @@ class AceInstance:
             supervision_enabled=self.supervision_enabled,
             protocol=self.protocol,
             target_usb_location=target_usb_location,
+            reserved_usb_locations=reserved_usb_locations,
         )
         if not self.transport_spec.shared_bus:
             self.serial_mgr.set_heartbeat_callback(self._on_heartbeat_response)
@@ -251,6 +257,7 @@ class AceInstance:
         serial_mgr=None,
         bus_session=None,
         target_usb_location=None,
+        reserved_usb_locations=(),
     ):
         """Swap this instance's protocol/transport in place.
 
@@ -287,6 +294,7 @@ class AceInstance:
             supervision_enabled=self.supervision_enabled,
             protocol=self.protocol,
             target_usb_location=target_usb_location,
+            reserved_usb_locations=reserved_usb_locations,
         )
         if not self.transport_spec.shared_bus:
             self.serial_mgr.set_heartbeat_callback(self._on_heartbeat_response)
@@ -371,7 +379,11 @@ class AceInstance:
             return
 
         request = self.protocol.build_get_status_request()
-        self.send_high_prio_request(request, self._on_heartbeat_response)
+        self.serial_mgr.send_poll_request(
+            self.instance_num,
+            self._prepare_request(request),
+            self._on_heartbeat_response,
+        )
 
     def _shared_bus_heartbeat_tick(self, eventtime):
         """Periodically poll one ACE2 logical instance on shared transport."""
@@ -2805,25 +2817,7 @@ class AceInstance:
             )
 
     def _extruder_move(self, length, speed, wait_for_move_end=False):
-        """Move extruder (relative) via motion planner, synchronously."""
-        if length == 0:
-            self.gcode.respond_info(
-                f"ACE[{self.instance_num}]: _extruder_move() -> Skipping zero-length move"
-            )
-            return
-
-        toolhead = self.printer.lookup_object('toolhead')
-        cur_pos = list(toolhead.get_position())  # [X, Y, Z, E]
-
-        new_pos = cur_pos[:]
-        new_pos[3] += length
-
-        toolhead.move(new_pos, speed)
-        # This move bypasses G-code: without the reset the next G1 drives
-        # the extruder back to the E position G-code still remembers.
-        self.printer.lookup_object('gcode_move').reset_last_position()
-        if wait_for_move_end:
-            toolhead.wait_moves()
+        extruder_move(self.printer, self.gcode, length, speed, wait_for_move_end)
 
     def reset_persistent_inventory(self):
         """Reset persistent inventory to empty slots."""

@@ -8,8 +8,8 @@ set -eu
 # Kobra-S1/ACEPRO. Both are pinned below, and scripts/auto-bump-versions.sh
 # moves the pins through the "track" block in app.json.
 
-KLIPPER_VERSION=880188ba35600c57e60865192a494dd5af88f809
-ACEPRO_VERSION=200583b525c3340dc9d0e3d39268590af2348334
+KLIPPER_VERSION=8d09e0c0e07d8edab0d54cbe0962784138c98c45
+ACEPRO_VERSION=4f61299b2a361381333895a7892df33673300b17
 
 APP=/apps/vanilla-klipper
 
@@ -38,7 +38,7 @@ patch -p0 < klippy.patch
 # what we ship is a copy of one commit, so it reported "?" to Moonraker and
 # every client behind it. Without a checkout it reads klippy/.version. The name
 # is what "git describe" gives for the pinned commit in Kobra-S1's fork
-# (V1.3.1-54-g880188b), from a clone that fetches the history only, no files.
+# (V1.3.1-56-g8d09e0c), from a clone that fetches the history only, no files.
 # If that fails, the short commit id still beats "?".
 describe=
 if git clone -q --bare --filter=tree:0 https://github.com/Kobra-S1/klipper-kobra-s1 /work/klipper.git; then
