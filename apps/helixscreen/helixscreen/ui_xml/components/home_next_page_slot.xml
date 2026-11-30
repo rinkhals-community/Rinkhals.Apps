@@ -1,0 +1,10 @@
+<?xml version="1.0"?><component><view extends="lv_obj"
+        width="100%" height="100%" style_pad_all="0" style_border_width="0" style_bg_opa="0" scrollable="false"
+        event_bubble="true"><home_page_container name="next_page_container"/><lv_obj name="add_page_group"
+            width="content" height="content" align="center" flex_flow="column" style_flex_cross_place="center"
+            style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" scrollable="false"
+            clickable="false"><lv_obj name="add_page_button"
+              width="#icon_badge_size" height="#icon_badge_size" style_radius="#icon_badge_radius" style_bg_opa="0"
+              style_border_width="1" style_border_color="#primary" style_pad_all="0" clickable="true" scrollable="false"><icon name="add_page_icon"
+              src="plus" size="md" variant="primary" align="center" clickable="false" event_bubble="true"/><event_cb trigger="clicked" callback="on_add_page_clicked"/></lv_obj><text_small name="add_page_caption"
+                  text="Add page" style_text_color="#text_muted" clickable="false" event_bubble="true"/></lv_obj></view></component>

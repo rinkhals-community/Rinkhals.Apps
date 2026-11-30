@@ -1,0 +1,6 @@
+<?xml version="1.0"?><component><api><prop name="check_text" type="string" default=""/></api><view extends="lv_obj"
+        width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
+        style_flex_track_place="center" style_pad_all="#space_sm" style_pad_gap="#space_xs"
+        style_radius="#border_radius" scrollable="false" clickable="true"><style name="styles.press_wash" selector="pressed"/><lv_label name="indicator"
+              text="$check_text" style_text_font="#icon_font_xs" style_min_width="16" style_text_color="#text"
+              clickable="false" event_bubble="true"/><text_body name="printer_name" text="" flex_grow="1" long_mode="dots" clickable="false" event_bubble="true"/></view></component>

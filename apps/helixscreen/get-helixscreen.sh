@@ -17,11 +17,11 @@
 
 set -e
 
-HELIXSCREEN_VERSION=1.0.11
+HELIXSCREEN_VERSION=1.1.1
 # Bump when this app changes without a new HelixScreen version, so that the
 # app store offers the update. Back to 1 with every new HelixScreen version.
 PACKAGE_REVISION=1
-HELIXSCREEN_PACKAGE_SHA256=6f2102441e1a2b3c69be5e9a42aec28c3f5fb896cc55305e10a6b7799b11a104
+HELIXSCREEN_PACKAGE_SHA256=2e0b1d62d09da30da3ceb2ab27c14259971e51d53923978843da991b18935324
 
 APP=$(cd "$(dirname "$0")" && pwd)
 WORK=${WORK:-$APP/../../build/tmp/helixscreen-build}
@@ -29,21 +29,28 @@ mkdir -p "$WORK"
 cd "$WORK"
 
 echo "Downloading the HelixScreen $HELIXSCREEN_VERSION release package..."
-PACKAGE=helixscreen-ad5m-v$HELIXSCREEN_VERSION.tar.gz
+# Since 1.1 the asset name carries no version (helixscreen-ad5m.zip) and the
+# files sit at the top of the zip. Saved under a versioned name so that a
+# cached package from another version is never reused.
+PACKAGE=helixscreen-ad5m-v$HELIXSCREEN_VERSION.zip
 [ -f $PACKAGE ] || wget -q -O $PACKAGE \
-    "https://github.com/prestonbrown/helixscreen/releases/download/v$HELIXSCREEN_VERSION/$PACKAGE"
+    "https://github.com/prestonbrown/helixscreen/releases/download/v$HELIXSCREEN_VERSION/helixscreen-ad5m.zip"
 echo "$HELIXSCREEN_PACKAGE_SHA256  $PACKAGE" | sha256sum -c -
-rm -rf package && mkdir package && tar xzf $PACKAGE -C package
+rm -rf package && mkdir -p package/helixscreen && unzip -q $PACKAGE -d package/helixscreen
 
 echo "Fetching the sources..."
+# A checkout left by an earlier run of another version is cloned again
+[ -d src ] && [ "$(cat src/.helixscreen-version 2> /dev/null)" != "$HELIXSCREEN_VERSION" ] && rm -rf src
 if [ ! -d src ]; then
     git clone -q --depth 1 -b v$HELIXSCREEN_VERSION https://github.com/prestonbrown/helixscreen src
     git -C src submodule update --init --recursive --depth 1
+    echo $HELIXSCREEN_VERSION > src/.helixscreen-version
 fi
 
 echo "Building the toolchain image..."
-docker image inspect helixscreen/toolchain-ad5m > /dev/null 2>&1 ||
-    docker build -q -t helixscreen/toolchain-ad5m -f src/docker/Dockerfile.ad5m src/docker
+# Built every time, from this version's Dockerfile: unchanged layers come from
+# docker's cache, and a toolchain change upstream is picked up
+docker build -q -t helixscreen/toolchain-ad5m -f src/docker/Dockerfile.ad5m src/docker
 
 echo "Compiling helix-screen with ACE support..."
 # The sources are copied into a volume and not bind-mounted, so this also works

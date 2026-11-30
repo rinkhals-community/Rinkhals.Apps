@@ -1,0 +1,8 @@
+<?xml version="1.0"?><component><view name="chamber_stall_modal"
+        extends="ui_dialog" width="80%" height="content" style_max_height="90%" align="center" flex_flow="column"
+        style_flex_main_place="start" style_pad_gap="0"><modal_header icon_src="alert" icon_variant="warning" title="Chamber heater didn't start"/><lv_obj width="100%"
+            height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="#space_sm"
+            style_pad_bottom="#space_lg" flex_flow="column" style_pad_gap="#space_sm"><text_body name="chamber_stall_text" width="100%" long_mode="wrap" bind_text="chamber_stall_message"/><text_muted name="chamber_stall_cancel_hint" width="100%" long_mode="wrap" bind_text="chamber_stall_cancel_hint"/></lv_obj><modal_button_row hide_quaternary="false"
+                      quaternary_name="btn_quaternary" quaternary_variant="danger" quaternary_text="Cancel print"
+                      secondary_text="Keep waiting" primary_text="Try Again"
+                      primary_hide_subject="chamber_stall_no_retry" primary_disable_subject="chamber_stall_busy"/></view></component>

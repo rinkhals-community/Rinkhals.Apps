@@ -1,25 +1,37 @@
 {
   "version": "2.0",
   "description": "Printer auto-detection database with Klipper hardware fingerprints",
+  "_field_variant_of": "Optional on a printer entry: the id of the entry for the same machine without this entry's firmware mod or add-on, which \"variant_label\" (required alongside it) names in a few words, e.g. \"ForgeX\" or \"CFS\". A saved-vs-detected type warning between an entry and its base, or two variants of one base, is worded as that difference rather than as two different printers. A base entry carries neither field.",
+  "_field_image_variants": "Optional on a printer entry: an ordered list of alternate images chosen by hardware the app detects on the connected printer, each {\"when\": {<condition>: <value>, ...}, \"image\": \"<file in assets/images/printers/>\"}. The first variant whose every condition holds replaces the entry's image; none holding leaves the plain image, and a custom image the user picked always wins. Conditions: filament_system - a detected filament system of this kind that the app presents, as AmsSystemInfo::presents_filament_system() decides (tool_changer is not a filament system and never matches), spelled as ams_type_from_string() parses it (cfs, afc, happy_hare, ace, ad5x_ifs, snapmaker, qidi_box, openams). A condition key or value this build does not know makes its variant never match, and the [printer_database][schema] test fails on one, so a misspelling cannot ship silently. The image re-resolves when detection changes, so a filament system registering after connect switches it live.",
   "heuristic_types": {
     "hostname_match": "Match against Moonraker hostname (from /printer/info)",
     "hostname_exclude": "Exclude this printer if the hostname matches this pattern",
     "kinematics_match": "Match against printer kinematics type (corexy, cartesian, delta, etc.)",
     "kinematics_exclude": "Exclude this printer if kinematics matches (e.g. cartesian excludes corexy-only brands)",
-    "object_exists": "Check if a Klipper object exists in /printer/objects/list",
+    "object_exists": "Check if a Klipper object exists in /printer/objects/list (substring; '^' pins the pattern to the start of a name and '$' to its end, so '^box$' is exactly the object 'box')",
     "stepper_count": "Count of Z steppers (z_count_1, z_count_2, z_count_3, z_count_4)",
     "sensor_match": "Match against temperature_sensor names",
     "fan_match": "Match against fan object names",
     "fan_combo": "Match multiple fan patterns together",
     "led_match": "Match against LED/neopixel object names",
+    "led_required": "Exclude this printer if the LED list was reported and lacks the pattern. Absence as evidence, for a sibling that differs from this entry only by hardware it carries; a list that was not reported yet never excludes.",
+    "sensor_required": "As led_required, over temperature sensor names",
+    "fan_required": "As led_required, over fan object names",
+    "object_required": "As led_required, over the full Klipper object list",
+    "led_exclude": "Exclude this printer if an LED matching the pattern is present. The counterpart of led_required, for the sibling that lacks the hardware.",
+    "sensor_exclude": "As led_exclude, over temperature sensor names",
+    "fan_exclude": "As led_exclude, over fan object names",
+    "object_exclude": "As led_exclude, over the full Klipper object list",
     "mcu_match": "Match against MCU chip type or serial pattern",
-    "build_volume_range": "Match against bed_mesh dimensions",
+    "build_volume_range": "Match against the X/Y stepper travel Klipper resolves from the configfile (position_max minus position_min per axis), not the bed mesh or the advertised print area. Travel is the print area plus whatever overtravel the config allows (the four entries authored from a real config show +10 to +58 mm), so a window drawn tightly around the marketing size misses the machine it describes; author min/max from a real configfile. A heuristic setting \"measure\": \"declared_bed\" matches the bed size the firmware config declares instead of travel",
     "macro_match": "Match against G-code macro names (gcode_macro objects)",
     "macro_exclude": "Exclude this printer if a G-code macro is present",
     "tool_count": "Count of extruder tools (tool_count_1, tool_count_2, tool_count_4)",
     "cpu_arch_match": "Match against host CPU architecture string",
-    "_modifier_corroborating": "Set true on a heuristic whose evidence names a CLASS of printer rather than a model: a chamber thermistor (every enclosed machine has one) or an MCU claimed by more than one manufacturer. It still adds to the match bonus but can never be the base score, so it cannot identify a printer on its own. A chip only one vendor uses stays identifying.",
-    "_modifier_identifying": "Set true on a build_volume_range whose window is distinctive enough to lead. Volumes are corroborating by default because models overlap in the common bands; this opts an unusual size back in. It still needs the entry's kinematics to match, so a size alone never names a printer."
+    "_modifier_corroborating": "Set true on a heuristic whose evidence names a CLASS of printer rather than a model: a chamber thermistor (every enclosed machine has one) or an MCU claimed by more than one model. The flag is per-entry authoring - vendor hostnames stay identifying where an entry authors them as model signals and corroborate where it does not. It can never be the base score and adds nothing to the match bonus, so it cannot identify a printer or separate look-alikes on its own; it supports through match_count and the separator opt-in.",
+    "_modifier_identifying": "Set true on a build_volume_range whose window is distinctive enough to lead. Volumes are corroborating by default because models overlap in the common bands; this opts an unusual size back in. It still needs the entry's kinematics to match, so a size alone never names a printer.",
+    "_modifier_measure": "Set to \"declared_bed\" on a build_volume_range to match its window against the bed size the firmware's own config declares (Creality: gcode_macro product_param variable_bed_size_x and variable_bed_size_y) instead of stepper travel. Travel also covers overtravel to a purge or nozzle-clean position, so a declared bed suits a window that has to tell apart models whose travel overshoots their beds (K2 Plus against K2 Pro). A firmware that declares no bed size never matches such a window; nothing falls back to travel. Any other value matches nothing.",
+    "_modifier_separator": "Set true on a corroborating heuristic whose evidence names the model within a family the entry's other heuristics identify: a bed size (K2 Plus against K2 Pro) or an MCU part number separating vendors whose class evidence ties. A match adds its weight to the uncapped score - the margin between look-alikes - once the entry's non-separator base clears the autosave bar; it never raises the published confidence and never becomes the base, so a rig reporting only that one fact still earns nothing."
   },
   "console_filter_sets": {
     "creality_rs485": {
@@ -94,6 +106,32 @@
       "label": "Zeroing load cell",
       "timeout_s": 60,
       "reason": "ZMOD probes with a load cell whose zero drifts when bed screws or thermal preload change. ZMOD tares on its print path (_PREPARE_PRINT, _START_PRINT) but not on any calibration entry point, so an untared probe reports 'Probe triggered prior to movement'. BED_LEVEL_SCREWS_TUNE tares itself, hence skip_if_macro_in."
+    },
+    {
+      "id": "cosmos_load_cell_tare",
+      "when": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_cell_probe"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "_COSMOS_SETTINGS"
+        }
+      ],
+      "operations": [
+        "screws_tilt",
+        "probe_accuracy",
+        "z_offset_calibrate"
+      ],
+      "gcode": [
+        "LOAD_CELL_TARE"
+      ],
+      "label": "Zeroing load cell",
+      "timeout_s": 60,
+      "reason": "COSMOS probes with a load cell whose zero drifts between calibrations. Its load_cell module registers LOAD_CELL_TARE as a command, never a gcode_macro, so macro_match cannot see it: the load_cell_probe object keys the rule, and COSMOS's _COSMOS_SETTINGS macro keeps it off other firmware whose load cell may not define that command. COSMOS's BED_MESH_CALIBRATE tares the load cell itself, so bed mesh does not get it. Screws tilt does: the Elegoo Centauri Carbon entry's shipped sequence tares on its own and is self-preparing, and without COSMOS's wrapper the stock SCREWS_TILT_CALCULATE needs the tare from here."
     }
   ],
   "printers": [
@@ -104,6 +142,8 @@
       "image": "flashforge-adventurer-5m.png",
       "preset": "ad5m",
       "print_start_profile": "ad5m",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "_z_offset_comment": "Z homes on a Z-max switch (position_endstop 220), but the bed mesh has no zero reference, so the nozzle probe sets Z0: a position_endstop change is cancelled by the next BED_MESH_CALIBRATE, while the probe z_offset survives it. ZMOD and Forge-X still own the offset through their SET_GCODE_OFFSET stores.",
       "heuristics": [
         {
           "type": "macro_exclude",
@@ -125,6 +165,13 @@
           "pattern": "_IFS_",
           "confidence": 0,
           "reason": "Exclude AD5X ZMOD firmware (private _IFS_* macros are AD5X-only)"
+        },
+        {
+          "type": "led_exclude",
+          "field": "leds",
+          "pattern": "chamber_l",
+          "confidence": 0,
+          "reason": "A chamber light is the Pro's hardware; a machine carrying one is a 5M Pro, not a plain 5M"
         },
         {
           "type": "sensor_match",
@@ -167,13 +214,6 @@
           "pattern": "ad5x",
           "confidence": 0,
           "reason": "Exclude AD5X from matching as AD5M"
-        },
-        {
-          "type": "led_exclude",
-          "field": "leds",
-          "pattern": "chamber_l",
-          "confidence": 0,
-          "reason": "Exclude the enclosed Pro (only it has a chamber light)"
         }
       ],
       "pre_print_options": {
@@ -198,6 +238,9 @@
     },
     {
       "id": "flashforge_adventurer_5m_forgex",
+      "variant_of": "flashforge_adventurer_5m",
+      "variant_label": "ForgeX",
+      "klipper_hides_dot_dirs": true,
       "name": "FlashForge Adventurer 5M (ForgeX)",
       "manufacturer": "FlashForge",
       "image": "flashforge-adventurer-5m.png",
@@ -218,6 +261,13 @@
           "pattern": "_IFS_",
           "confidence": 0,
           "reason": "Exclude AD5X ZMOD firmware (private _IFS_* macros are AD5X-only)"
+        },
+        {
+          "type": "led_exclude",
+          "field": "leds",
+          "pattern": "chamber_l",
+          "confidence": 0,
+          "reason": "A chamber light is the Pro's hardware; a machine carrying one is a 5M Pro, not a plain 5M"
         },
         {
           "type": "macro_match",
@@ -281,13 +331,6 @@
           "pattern": "ad5x",
           "confidence": 0,
           "reason": "Exclude AD5X from matching as AD5M"
-        },
-        {
-          "type": "led_exclude",
-          "field": "leds",
-          "pattern": "chamber_l",
-          "confidence": 0,
-          "reason": "Exclude the enclosed Pro (only it has a chamber light)"
         }
       ],
       "pre_print_options": {
@@ -312,6 +355,7 @@
     },
     {
       "id": "flashforge_ad5m_pro",
+      "enclosed": true,
       "name": "FlashForge Adventurer 5M Pro",
       "aliases": [
         "FlashForge AD5M Pro"
@@ -320,6 +364,8 @@
       "image": "flashforge-adventurer-5m-pro.png",
       "preset": "ad5m_pro",
       "print_start_profile": "ad5m",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "_z_offset_comment": "Z homes on a Z-max switch (position_endstop 220), but the bed mesh has no zero reference, so the nozzle probe sets Z0: a position_endstop change is cancelled by the next BED_MESH_CALIBRATE, while the probe z_offset survives it. ZMOD and Forge-X still own the offset through their SET_GCODE_OFFSET stores.",
       "heuristics": [
         {
           "type": "macro_exclude",
@@ -348,6 +394,13 @@
           "pattern": "chamber_l",
           "confidence": 55,
           "reason": "Chamber light LED (corroborating only - 'chamber_light' is a generic name custom rigs use too; with max bonus it stays under the 70% high-confidence bar)"
+        },
+        {
+          "type": "led_required",
+          "field": "leds",
+          "pattern": "chamber_l",
+          "confidence": 0,
+          "reason": "The chamber light is the only hardware that separates a 5M Pro from a plain 5M; a machine reporting no chamber light is not a Pro"
         },
         {
           "type": "sensor_match",
@@ -428,6 +481,10 @@
     },
     {
       "id": "flashforge_ad5m_pro_forgex",
+      "variant_of": "flashforge_ad5m_pro",
+      "variant_label": "ForgeX",
+      "klipper_hides_dot_dirs": true,
+      "enclosed": true,
       "name": "FlashForge Adventurer 5M Pro (ForgeX)",
       "manufacturer": "FlashForge",
       "image": "flashforge-adventurer-5m-pro.png",
@@ -455,6 +512,13 @@
           "pattern": "chamber_l",
           "confidence": 55,
           "reason": "Chamber light LED (corroborating only - matches stock 'chamber_light' and ForgeX 'chamber_led', but custom rigs use those names too; with max bonus it stays under the 70% high-confidence bar)"
+        },
+        {
+          "type": "led_required",
+          "field": "leds",
+          "pattern": "chamber_l",
+          "confidence": 0,
+          "reason": "The chamber light is the only hardware that separates a 5M Pro from a plain 5M; a machine reporting no chamber light is not a Pro"
         },
         {
           "type": "macro_match",
@@ -568,6 +632,7 @@
     },
     {
       "id": "flashforge_ad5x",
+      "klipper_hides_dot_dirs": true,
       "name": "FlashForge Adventurer 5X",
       "manufacturer": "FlashForge",
       "image": "flashforge-adventurer-5x.png",
@@ -652,15 +717,201 @@
           "pattern": "corexy",
           "confidence": 30,
           "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "gcode_button extruder_grab1",
+          "confidence": 0,
+          "reason": "Exclude FlashForge Creator 5 Pro (head-dock grab sensors on both its firmwares; separate entry)"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "zmod_afclite",
+          "confidence": 0,
+          "reason": "Exclude FlashForge Creator 5 on Z-Mod 1.7.4+ (the afclite shim serves its four heads; an AD5X's lanes run through zmod_ifs)"
+        }
+      ]
+    },
+    {
+      "id": "flashforge_creator_5",
+      "enclosed": true,
+      "name": "FlashForge Creator 5",
+      "manufacturer": "FlashForge",
+      "image": "flashforge-creator-5.png",
+      "preset": "creator5",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "print_start_profile": "creator5",
+      "hide_manual_z_calibration": true,
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "ff_toolchange",
+          "confidence": 99,
+          "reason": "[ff_toolchange] tool-changer extra (Klipper4Creator5 port)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "creator5_toolchanger",
+          "confidence": 99,
+          "reason": "[creator5_toolchanger] tool-changer extra (OpenCreator's Kalico fork)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "gcode_button extruder_grab1",
+          "confidence": 95,
+          "reason": "Head-dock grab sensor; names Z-Mod C5 (grab1..4) and the stock changer alike (grab0..3)"
+        },
+        {
+          "type": "tool_count",
+          "field": "heaters",
+          "pattern": "tool_count_4",
+          "confidence": 92,
+          "reason": "Four heads are the machine's definition on every firmware; the only other 4-heater FlashForge is an IFS AD5X, excluded here by SET_EXTRUDER_SLOT/zmod_ifs, so a fingerprint-less 4-extruder machine names a Creator 5"
+        },
+        {
+          "type": "macro_exclude",
+          "field": "macros",
+          "pattern": "SET_EXTRUDER_SLOT",
+          "confidence": 0,
+          "reason": "Exclude AD5X (IFS, not a head changer)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "zmod_color",
+          "confidence": 60,
+          "corroborating": true,
+          "reason": "Z-Mod firmware lineage (also on AD5X Z-Mod - support, never establish)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "zmod_afclite",
+          "confidence": 60,
+          "corroborating": true,
+          "reason": "Z-Mod 1.7.4+ publishes the afclite AFC shim for the C5's four heads (bundle 5WSPTZBL); the AD5X Z-Mod carries zmod_ifs instead, so this supports a Creator 5 identification - version-dependent, never an establisher"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "zmod_ifs",
+          "confidence": 0,
+          "reason": "Exclude AD5X Z-Mod IFS (object form of the SET_EXTRUDER_SLOT macro exclude)"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 0,
+          "reason": "The chamber heater is the Pro's hardware; a machine carrying one is a Creator 5 Pro, not a Creator 5"
+        }
+      ],
+      "toolhead_style": "default"
+    },
+    {
+      "id": "flashforge_creator_5_pro",
+      "enclosed": true,
+      "name": "FlashForge Creator 5 Pro",
+      "manufacturer": "FlashForge",
+      "image": "flashforge-creator-5-pro.png",
+      "preset": "creator5_pro",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "print_start_profile": "creator5",
+      "hide_manual_z_calibration": true,
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "ff_toolchange",
+          "confidence": 99,
+          "reason": "[ff_toolchange] tool-changer extra (Klipper4Creator5 port)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "creator5_toolchanger",
+          "confidence": 99,
+          "reason": "[creator5_toolchanger] tool-changer extra (OpenCreator's Kalico fork)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "gcode_button extruder_grab1",
+          "confidence": 95,
+          "reason": "Head-dock grab sensor; names Z-Mod C5 (grab1..4) and the stock changer alike (grab0..3)"
+        },
+        {
+          "type": "tool_count",
+          "field": "heaters",
+          "pattern": "tool_count_4",
+          "confidence": 92,
+          "reason": "Four heads are the machine's definition on every firmware; the only other 4-heater FlashForge is an IFS AD5X, excluded here by SET_EXTRUDER_SLOT/zmod_ifs, so a fingerprint-less 4-extruder machine names a Creator 5"
+        },
+        {
+          "type": "macro_exclude",
+          "field": "macros",
+          "pattern": "SET_EXTRUDER_SLOT",
+          "confidence": 0,
+          "reason": "Exclude AD5X (IFS, not a head changer)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "zmod_color",
+          "confidence": 60,
+          "corroborating": true,
+          "reason": "Z-Mod firmware lineage (also on AD5X Z-Mod - support, never establish)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "zmod_afclite",
+          "confidence": 60,
+          "corroborating": true,
+          "reason": "Z-Mod 1.7.4+ publishes the afclite AFC shim for the C5's four heads (bundle 5WSPTZBL); the AD5X Z-Mod carries zmod_ifs instead, so this supports a Creator 5 identification - version-dependent, never an establisher"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "zmod_ifs",
+          "confidence": 0,
+          "reason": "Exclude AD5X Z-Mod IFS (object form of the SET_EXTRUDER_SLOT macro exclude)"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 0,
+          "reason": "The chamber heater is the only hardware that separates a Creator 5 Pro from a Creator 5; a machine reporting none is a Creator 5, and the name itself is shared with other enclosed printers so it never scores on its own"
         }
       ],
       "toolhead_style": "default"
     },
     {
       "id": "voron_2_4",
+      "enclosed": true,
       "name": "Voron 2.4",
       "manufacturer": "Voron",
+      "belt_tensioner": "screw",
       "image": "voron-v2.png",
+      "_print_start_default_phases_comment": "Estimates for a 350mm-class gantry machine with a probe-based mesh: G28 plus a four-point QUAD_GANTRY_LEVEL (the 2.4 levels its gantry, never Z_TILT), then a mesh sweep, a brush wipe and a purge line. Heating is omitted - the thermal model owns those.",
+      "print_start_default_phases": {
+        "HOMING": 30,
+        "QGL": 60,
+        "BED_MESH": 90,
+        "CLEANING": 20,
+        "PURGING": 15
+      },
+      "plr": {
+        "tier": 0,
+        "reason": "gantry_drops",
+        "note": "A flying gantry on four belted Z motors drops and racks when the power goes, and QUAD_GANTRY_LEVEL would probe over the part to level it again, so no tier can resume it."
+      },
       "heuristics": [
         {
           "type": "object_exists",
@@ -739,12 +990,20 @@
     },
     {
       "id": "voron_0_1",
+      "enclosed": true,
       "name": "Voron 0.2",
       "aliases": [
         "Voron 0.1"
       ],
       "manufacturer": "Voron",
       "image": "voron-v0.png",
+      "_print_start_default_phases_comment": "Estimates for a 120mm single-Z machine: no gantry to level and no three-point tilt, so G28 leads straight into a short mesh (when a probe is fitted), a wipe and a purge line. Heating is omitted - the thermal model owns those.",
+      "print_start_default_phases": {
+        "HOMING": 20,
+        "BED_MESH": 30,
+        "CLEANING": 15,
+        "PURGING": 10
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -797,6 +1056,11 @@
       "name": "PFA Micron",
       "manufacturer": "PrintersForAnts",
       "image": "pfa-micron.png",
+      "plr": {
+        "tier": 0,
+        "reason": "gantry_drops",
+        "note": "A flying gantry on four belted Z motors drops and racks when the power goes, and QUAD_GANTRY_LEVEL would probe over the part to level it again, so no tier can resume it."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -841,7 +1105,8 @@
           "confidence": 75,
           "reason": "4 independent Z steppers (QGL configuration)"
         }
-      ]
+      ],
+      "toolhead_style": "anthead"
     },
     {
       "id": "pfa_stealthfork",
@@ -885,13 +1150,24 @@
           "confidence": 60,
           "reason": "Z tilt adjust present (Trident-style 3-point leveling)"
         }
-      ]
+      ],
+      "toolhead_style": "anthead"
     },
     {
       "id": "voron_trident",
+      "enclosed": true,
       "name": "Voron Trident",
       "manufacturer": "Voron",
+      "belt_tensioner": "screw",
       "image": "voron-trident.png",
+      "_print_start_default_phases_comment": "Estimates for a 350mm-class machine with a probe-based mesh: G28 plus a three-point Z_TILT_ADJUST (the Trident tilts its bed, it has no gantry to QGL), then a mesh sweep, a brush wipe and a purge line. Heating is omitted - the thermal model owns those.",
+      "print_start_default_phases": {
+        "HOMING": 30,
+        "Z_TILT": 45,
+        "BED_MESH": 90,
+        "CLEANING": 20,
+        "PURGING": 15
+      },
       "heuristics": [
         {
           "type": "object_exists",
@@ -949,6 +1225,13 @@
       "name": "Voron Switchwire",
       "manufacturer": "Voron",
       "image": "voron-switchwire.png",
+      "_print_start_default_phases_comment": "Estimates for a 250mm bed-slinger with a single Z and a probe-based mesh: neither a gantry to level nor a three-point tilt, so G28 leads into the mesh sweep, a wipe and a purge line. Heating is omitted - the thermal model owns those.",
+      "print_start_default_phases": {
+        "HOMING": 25,
+        "BED_MESH": 60,
+        "CLEANING": 20,
+        "PURGING": 15
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -989,12 +1272,15 @@
     },
     {
       "id": "creality_k1",
+      "enclosed": true,
       "name": "Creality K1",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
       "image": "creality-k1.png",
       "probe_type": "prtouch_v2",
       "preset": "k1",
+      "preset_default": true,
+      "_preset_default_comment": "The k1 family's default: a K1 preset install whose detection names no K1 machine persists this entry, the base model, rather than database order",
       "print_start_profile": "creality_k1",
       "pre_print_options": {
         "macro_name": "START_PRINT",
@@ -1016,6 +1302,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1071,6 +1363,41 @@
           "reason": "Hostname contains 'k1'"
         },
         {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1c",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1-max",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1max",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1se",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1-se",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
           "type": "mcu_match",
           "field": "mcu",
           "pattern": "STM32H723",
@@ -1081,6 +1408,9 @@
     },
     {
       "id": "creality_k1_cfs",
+      "variant_of": "creality_k1",
+      "variant_label": "CFS",
+      "enclosed": true,
       "name": "Creality K1 (with CFS)",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
@@ -1108,6 +1438,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1142,8 +1478,16 @@
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "^box$",
-          "confidence": 95,
-          "reason": "CFS filament system detected (K1 official upgrade)"
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 0,
+          "reason": "This entry is the CFS-equipped variant; a reported object list without the box object is the plain machine"
         },
         {
           "type": "build_volume_range",
@@ -1170,6 +1514,41 @@
           "reason": "Hostname contains 'k1'"
         },
         {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1c",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1-max",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1max",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1se",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "k1-se",
+          "confidence": 0,
+          "reason": "'k1' is a substring of every other K1-series hostname; a host naming a sibling is not a plain K1"
+        },
+        {
           "type": "mcu_match",
           "field": "mcu",
           "pattern": "STM32H723",
@@ -1180,6 +1559,7 @@
     },
     {
       "id": "creality_k1_max",
+      "enclosed": true,
       "name": "Creality K1 Max",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
@@ -1207,6 +1587,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1279,6 +1665,9 @@
     },
     {
       "id": "creality_k1_max_cfs",
+      "variant_of": "creality_k1_max",
+      "variant_label": "CFS",
+      "enclosed": true,
       "name": "Creality K1 Max (with CFS)",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
@@ -1306,6 +1695,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1340,8 +1735,16 @@
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "^box$",
-          "confidence": 95,
-          "reason": "CFS filament system detected (K1 official upgrade)"
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 0,
+          "reason": "This entry is the CFS-equipped variant; a reported object list without the box object is the plain machine"
         },
         {
           "type": "build_volume_range",
@@ -1385,10 +1788,19 @@
     },
     {
       "id": "creality_k2_plus",
+      "enclosed": true,
       "name": "Creality K2 Plus",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-plus-cfs.png"
+        }
+      ],
       "probe_type": "prtouch_v3",
       "preset": "k2",
       "print_start_profile": "creality_k2",
@@ -1422,7 +1834,27 @@
           }
         ]
       },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
+        {
+          "type": "macro_exclude",
+          "field": "macros",
+          "pattern": "_START_PRINT_VARS",
+          "confidence": 0,
+          "reason": "Exclude the k2-improvements mod (separate entry) - it replaces START_PRINT wholesale"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
+        },
         {
           "type": "kinematics_match",
           "field": "kinematics",
@@ -1442,8 +1874,9 @@
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "^box$",
-          "confidence": 95,
-          "reason": "CFS filament system detected"
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
         },
         {
           "type": "object_exists",
@@ -1457,7 +1890,7 @@
           "field": "printer_objects",
           "pattern": "fan_feedback",
           "confidence": 65,
-          "reason": "K2-specific fan RPM feedback"
+          "reason": "Creality fan-tachometer module. A captured real K1C reports it too, so it evidences Creality's range and not this model; the model is the hostname's and bed size's to name. Weight left as-is deliberately: re-scoring or dropping it wants a real K2 discovery snapshot, and no fixture has one"
         },
         {
           "type": "hostname_match",
@@ -1504,12 +1937,14 @@
         {
           "type": "build_volume_range",
           "field": "bed_mesh",
+          "measure": "declared_bed",
           "min_x": 340,
           "max_x": 360,
           "min_y": 340,
           "max_y": 360,
           "confidence": 55,
-          "reason": "Build volume ~350mm (K2 Plus size)"
+          "reason": "Declared bed ~350mm (K2 Plus); separates Plus from Pro once the K2 platform is identified. Measures the bed size Creality's product_param macro declares (350x350 on a real K2 Plus) because stepper travel overshoots the bed: that K2 Plus travels -10 to 352.5 in X and -6.2 to 400 in Y",
+          "separator": true
         }
       ],
       "_print_start_default_phases_comment": "Measured on a K2 Plus 2026-08-18 (three captured prints): three homing rail rounds ~15s; nozzle wipe plus both BOX_NOZZLE_CLEAN passes ~60s; the bed-mesh toggle is optional (emit_when_disabled: false) and its check-passed validation runs ~6s - a failed check re-meshes (67-pt adaptive) and the prediction history learns that after the first such print. Heating is omitted - the thermal model owns those.",
@@ -1520,11 +1955,303 @@
       }
     },
     {
+      "id": "creality_k2_plus_k2improvements",
+      "variant_of": "creality_k2_plus",
+      "variant_label": "k2-improvements",
+      "enclosed": true,
+      "name": "Creality K2 Plus (k2-improvements)",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2-plus.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-plus-cfs.png"
+        }
+      ],
+      "probe_type": "prtouch_v3",
+      "preset": "k2",
+      "print_start_profile": "k2_improvements",
+      "console_filters": [
+        "creality_rs485",
+        "creality_k2_modules"
+      ],
+      "pre_print_options": {
+        "macro_name": "START_PRINT",
+        "setup_gcode": "PRINT_PREPARED",
+        "options": [
+          {
+            "id": "ai_detect",
+            "category": "monitoring",
+            "order": 10,
+            "default_enabled": false,
+            "label_key": "AI detection",
+            "description_key": "Monitor for print abnormalities (K2 Plus camera-based)",
+            "strategy": "pre_start_gcode",
+            "gcode_template": "LOAD_AI_RUN SWITCH={value}",
+            "requires_macro": "LOAD_AI_RUN"
+          }
+        ]
+      },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "delta",
+          "confidence": 0,
+          "reason": "Every K2 is corexy. _START_PRINT_VARS is a common user-macro name too (FLSUN T1 Pro configs carry it), so it cannot be definitive on another kinematics"
+        },
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 0,
+          "reason": "Every K2 is corexy"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "_START_PRINT_VARS",
+          "confidence": 99,
+          "reason": "_START_PRINT_VARS is the k2-improvements START_PRINT's variable holder - definitive, and it is the macro that changes the narration"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro _START_PRINT_VARS$",
+          "confidence": 0,
+          "reason": "A K2 without the mod is its stock entry's: the stock entries score every other heuristic here equally, so without this exclusion the two tie"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "Jacobean's K2 Plus firmware ships a _START_PRINT_VARS of its own; its extended_zone_transform extra marks a K2 that is not running Creality's firmware at all"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^cartographer$",
+          "confidence": 70,
+          "reason": "Cartographer is the mod's optional probe: its gimme-the-jamin.sh installer swaps prtouch_v3 for it, no-carto.sh keeps prtouch_v3. A real Cartographer types itself from this object, so the entry's probe_type stays prtouch_v3",
+          "corroborating": true
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "chamber_temp",
+          "confidence": 70,
+          "reason": "Chamber temperature sensor",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "K2-specific motor control module"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "fan_feedback",
+          "confidence": 65,
+          "reason": "Creality fan-tachometer module. A captured real K1C reports it too, so it evidences Creality's range and not this model; the model is the hostname's and bed size's to name. Weight left as-is deliberately: re-scoring or dropping it wants a real K2 discovery snapshot, and no fixture has one"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "creality",
+          "confidence": 60,
+          "reason": "Hostname contains 'creality'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "k2",
+          "confidence": 85,
+          "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_ai",
+          "confidence": 60,
+          "reason": "K2 AI print monitoring"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "filament_rack",
+          "confidence": 65,
+          "reason": "K2 filament rack module"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 70,
+          "reason": "Active chamber heater"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "k2plus",
+          "confidence": 90,
+          "reason": "Hostname contains 'K2Plus'"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "measure": "declared_bed",
+          "min_x": 340,
+          "max_x": 360,
+          "min_y": 340,
+          "max_y": 360,
+          "confidence": 55,
+          "reason": "Declared bed ~350mm (K2 Plus); separates Plus from Pro once the K2 platform is identified. Measures the bed size Creality's product_param macro declares (350x350 on a real K2 Plus) because stepper travel overshoots the bed: that K2 Plus travels -10 to 352.5 in X and -6.2 to 400 in Y",
+          "separator": true
+        }
+      ]
+    },
+    {
+      "id": "creality_k2_plus_jacobean",
+      "variant_of": "creality_k2_plus",
+      "variant_label": "Jacobean firmware",
+      "_comment": "Jacobean's K2 Plus firmware (github.com/Jacob10383/k2-plus-custom-firmware): a replacement Linux system running Jacob10383's Kalico fork with its own CFS, motor, probe and power-loss modules, not a mod of Creality's firmware. Its configs ship in that Kalico fork's config/k2. No preset: its fans (fan, heater_fan heatbreak_fan, fan_generic aux_fans, temperature_fan chamber_exhaust_fans), its missing chamber_temp sensor, load_ai and filament_rack, and its BOX_LOAD/BOX_UNLOAD macros all differ from the stock k2 preset. No probe_type: its probe is Cartographer or its own prtouch module, never prtouch_v3, and both type themselves from their objects. No pre_print_options: it has no PRINT_PREPARED or LOAD_AI_RUN. No hostname heuristic: one rootfs serves the K2 Plus and the K2 Pro and names every host K2Plus, so the hostname names no model; the travel window and creality_k2_pro_jacobean's are all that separate the two (#2148)",
+      "enclosed": true,
+      "name": "Creality K2 Plus (Jacobean firmware)",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2-plus.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-plus-cfs.png"
+        }
+      ],
+      "print_start_profile": "k2_jacobean",
+      "_error_heaters_comment": "The firmware's on_error_gcode turns the heaters off itself when a print errors.",
+      "firmware_owns_error_heaters": true,
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 99,
+          "reason": "[extended_zone_transform] is the firmware's own extra (its box.cfg) routing moves into the K2's rear purge zone; neither Creality's firmware nor k2-improvements has it - definitive"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "A K2 Plus without it runs Creality's firmware, stock or modded, and belongs to those entries"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^power_loss_recovery$",
+          "confidence": 80,
+          "reason": "The firmware's own power-loss recovery module (printer.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^danger_options$",
+          "confidence": 50,
+          "reason": "[danger_options] is Kalico's own section, which the firmware's printer.cfg sets. Every Kalico install can carry it, so it supports the identification and never makes one",
+          "corroborating": true
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "The firmware's own CFS module keeps Creality's box object name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "The firmware's own closed-loop motor module keeps Creality's motor_control object name"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 70,
+          "reason": "Active chamber heater"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 345,
+          "max_x": 365,
+          "min_y": 345,
+          "max_y": 365,
+          "confidence": 55,
+          "reason": "Stepper travel ~357mm (K2 Plus); separates this entry from its K2 Pro sibling (#2148). Measures travel, not a declared bed: the firmware declares no product_param bed. Its K2 Plus config travels -4 to 352.5 in X and -6.2 to 352 in Y, as two real units report; a Cartographer spacer moves Y's minimum to -0.4",
+          "separator": true
+        }
+      ]
+    },
+    {
       "id": "creality_k2_pro",
+      "enclosed": true,
       "name": "Creality K2 Pro",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k2",
       "image": "creality-k2-pro.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-pro-cfs.png"
+        }
+      ],
       "probe_type": "prtouch_v3",
       "preset": "k2",
       "print_start_profile": "creality_k2",
@@ -1558,7 +2285,27 @@
           }
         ]
       },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
+        {
+          "type": "macro_exclude",
+          "field": "macros",
+          "pattern": "_START_PRINT_VARS",
+          "confidence": 0,
+          "reason": "Exclude the k2-improvements mod (separate entry) - it replaces START_PRINT wholesale"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
+        },
         {
           "type": "kinematics_match",
           "field": "kinematics",
@@ -1578,8 +2325,9 @@
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "^box$",
-          "confidence": 95,
-          "reason": "CFS filament system detected"
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
         },
         {
           "type": "object_exists",
@@ -1593,7 +2341,7 @@
           "field": "printer_objects",
           "pattern": "fan_feedback",
           "confidence": 65,
-          "reason": "K2-specific fan RPM feedback"
+          "reason": "Creality fan-tachometer module. A captured real K1C reports it too, so it evidences Creality's range and not this model; the model is the hostname's and bed size's to name. Weight left as-is deliberately: re-scoring or dropping it wants a real K2 discovery snapshot, and no fixture has one"
         },
         {
           "type": "hostname_match",
@@ -1640,12 +2388,455 @@
         {
           "type": "build_volume_range",
           "field": "bed_mesh",
+          "measure": "declared_bed",
           "min_x": 290,
           "max_x": 310,
           "min_y": 290,
           "max_y": 310,
           "confidence": 55,
-          "reason": "Build volume ~300mm (K2 Pro size)"
+          "reason": "Declared bed ~300mm (K2 Pro); separates Pro from Plus once the K2 platform is identified. Measures the bed size Creality's product_param macro declares; 300 is Creality's spec for the Pro, not a captured value. Stepper travel overshoots the bed: a reported K2 Pro has position_max 302 in X and 332 in Y",
+          "separator": true
+        }
+      ],
+      "_print_start_default_phases_comment": "Measured on a K2 Plus 2026-08-18 (three captured prints): three homing rail rounds ~15s; nozzle wipe plus both BOX_NOZZLE_CLEAN passes ~60s; the bed-mesh toggle is optional (emit_when_disabled: false) and its check-passed validation runs ~6s - a failed check re-meshes (67-pt adaptive) and the prediction history learns that after the first such print. Heating is omitted - the thermal model owns those.",
+      "print_start_default_phases": {
+        "HOMING": 15,
+        "CLEANING": 60,
+        "BED_MESH": 10
+      }
+    },
+    {
+      "id": "creality_k2_pro_k2improvements",
+      "variant_of": "creality_k2_pro",
+      "variant_label": "k2-improvements",
+      "enclosed": true,
+      "name": "Creality K2 Pro (k2-improvements)",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2-pro.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-pro-cfs.png"
+        }
+      ],
+      "probe_type": "prtouch_v3",
+      "preset": "k2",
+      "print_start_profile": "k2_improvements",
+      "console_filters": [
+        "creality_rs485",
+        "creality_k2_modules"
+      ],
+      "pre_print_options": {
+        "macro_name": "START_PRINT",
+        "setup_gcode": "PRINT_PREPARED",
+        "options": [
+          {
+            "id": "ai_detect",
+            "category": "monitoring",
+            "order": 10,
+            "default_enabled": false,
+            "label_key": "AI detection",
+            "description_key": "Monitor for print abnormalities (K2 Plus camera-based)",
+            "strategy": "pre_start_gcode",
+            "gcode_template": "LOAD_AI_RUN SWITCH={value}",
+            "requires_macro": "LOAD_AI_RUN"
+          }
+        ]
+      },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "delta",
+          "confidence": 0,
+          "reason": "Every K2 is corexy. _START_PRINT_VARS is a common user-macro name too (FLSUN T1 Pro configs carry it), so it cannot be definitive on another kinematics"
+        },
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 0,
+          "reason": "Every K2 is corexy"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "_START_PRINT_VARS",
+          "confidence": 99,
+          "reason": "_START_PRINT_VARS is the k2-improvements START_PRINT's variable holder - definitive, and it is the macro that changes the narration"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro _START_PRINT_VARS$",
+          "confidence": 0,
+          "reason": "A K2 without the mod is its stock entry's: the stock entries score every other heuristic here equally, so without this exclusion the two tie"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "Jacobean's K2 Plus firmware ships a _START_PRINT_VARS of its own; its extended_zone_transform extra marks a K2 that is not running Creality's firmware at all"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^cartographer$",
+          "confidence": 70,
+          "reason": "Cartographer is the mod's optional probe: its gimme-the-jamin.sh installer swaps prtouch_v3 for it, no-carto.sh keeps prtouch_v3. A real Cartographer types itself from this object, so the entry's probe_type stays prtouch_v3",
+          "corroborating": true
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "chamber_temp",
+          "confidence": 70,
+          "reason": "Chamber temperature sensor",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "K2-specific motor control module"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "fan_feedback",
+          "confidence": 65,
+          "reason": "Creality fan-tachometer module. A captured real K1C reports it too, so it evidences Creality's range and not this model; the model is the hostname's and bed size's to name. Weight left as-is deliberately: re-scoring or dropping it wants a real K2 discovery snapshot, and no fixture has one"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "creality",
+          "confidence": 60,
+          "reason": "Hostname contains 'creality'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "k2",
+          "confidence": 85,
+          "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_ai",
+          "confidence": 60,
+          "reason": "K2 AI print monitoring"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "filament_rack",
+          "confidence": 65,
+          "reason": "K2 filament rack module"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 70,
+          "reason": "Active chamber heater"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "k2pro",
+          "confidence": 90,
+          "reason": "Hostname contains 'K2Pro'"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "measure": "declared_bed",
+          "min_x": 290,
+          "max_x": 310,
+          "min_y": 290,
+          "max_y": 310,
+          "confidence": 55,
+          "reason": "Declared bed ~300mm (K2 Pro); separates Pro from Plus once the K2 platform is identified. Measures the bed size Creality's product_param macro declares; 300 is Creality's spec for the Pro, not a captured value. Stepper travel overshoots the bed: a reported K2 Pro has position_max 302 in X and 332 in Y",
+          "separator": true
+        }
+      ]
+    },
+    {
+      "id": "creality_k2_pro_jacobean",
+      "variant_of": "creality_k2_pro",
+      "variant_label": "Jacobean firmware",
+      "_comment": "Jacobean's firmware on a K2 Pro (github.com/Jacob10383/k2-plus-custom-firmware; configs in Jacob10383's Kalico fork, config/k2-pro). The same replacement system as creality_k2_plus_jacobean, with the same heuristics apart from its stepper travel window, which is what tells the two apart (#2148). No preset, probe_type, pre_print_options or hostname heuristic, for the reasons creality_k2_plus_jacobean gives",
+      "enclosed": true,
+      "name": "Creality K2 Pro (Jacobean firmware)",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2-pro.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-pro-cfs.png"
+        }
+      ],
+      "print_start_profile": "k2_jacobean",
+      "_error_heaters_comment": "The firmware's on_error_gcode turns the heaters off itself when a print errors.",
+      "firmware_owns_error_heaters": true,
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 99,
+          "reason": "[extended_zone_transform] is the firmware's own extra (its box.cfg) routing moves into the K2's rear purge zone; neither Creality's firmware nor k2-improvements has it - definitive"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "A K2 Pro without it runs Creality's firmware, stock or modded, and belongs to those entries"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^power_loss_recovery$",
+          "confidence": 80,
+          "reason": "The firmware's own power-loss recovery module (printer.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^danger_options$",
+          "confidence": 50,
+          "reason": "[danger_options] is Kalico's own section, which the firmware's printer.cfg sets. Every Kalico install can carry it, so it supports the identification and never makes one",
+          "corroborating": true
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "The firmware's own CFS module keeps Creality's box object name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "The firmware's own closed-loop motor module keeps Creality's motor_control object name"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 70,
+          "reason": "Active chamber heater"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 295,
+          "max_x": 315,
+          "min_y": 295,
+          "max_y": 315,
+          "confidence": 55,
+          "reason": "Stepper travel ~307mm (K2 Pro); separates this entry from its K2 Plus sibling (#2148). Measures travel, not a declared bed: the firmware declares no product_param bed. Its K2 Pro config travels -4 to 302 in X and -6.5 to 302 in Y; no real unit has been captured",
+          "separator": true
+        }
+      ]
+    },
+    {
+      "id": "creality_k2",
+      "enclosed": true,
+      "name": "Creality K2",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2.png",
+      "_image_comment": "creality-k2.png is a byte copy of creality-k2-plus.png until a photo of the base K2 exists. It keeps its own filename because detection tells machines apart by image: a shared file would make the base K2 and the K2 Plus one machine to the tie rules",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-cfs.png"
+        }
+      ],
+      "probe_type": "prtouch_v3",
+      "preset": "k2",
+      "preset_default": true,
+      "_preset_default_comment": "The k2 family's default: a K2 preset install whose detection names no K2 machine persists this entry, by this marker rather than database order",
+      "print_start_profile": "creality_k2",
+      "console_filters": [
+        "creality_rs485",
+        "creality_k2_modules"
+      ],
+      "pre_print_options": {
+        "macro_name": "START_PRINT",
+        "setup_gcode": "PRINT_PREPARED",
+        "options": [
+          {
+            "id": "bed_mesh",
+            "category": "mechanical",
+            "order": 10,
+            "default_enabled": true,
+            "strategy": "pre_start_gcode",
+            "gcode_template": "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}' BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}",
+            "emit_when_disabled": false
+          },
+          {
+            "id": "ai_detect",
+            "category": "monitoring",
+            "order": 10,
+            "default_enabled": false,
+            "label_key": "AI detection",
+            "description_key": "Monitor for print abnormalities (camera-based)",
+            "strategy": "pre_start_gcode",
+            "gcode_template": "LOAD_AI_RUN SWITCH={value}",
+            "requires_macro": "LOAD_AI_RUN"
+          }
+        ]
+      },
+      "_heuristics_comment": "The K2 platform heuristics minus the active chamber heater: the base K2 has no chamber heater (docs/devel/printers/CREALITY_K2_SUPPORT.md model table). Nothing documents it without motor_control, fan_feedback, load_ai, filament_rack, a chamber thermistor or the optional CFS box, so those stay",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "macro_exclude",
+          "field": "macros",
+          "pattern": "_START_PRINT_VARS",
+          "confidence": 0,
+          "reason": "Exclude the k2-improvements mod (separate entry) - it replaces START_PRINT wholesale"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "chamber_temp",
+          "confidence": 70,
+          "reason": "Chamber temperature sensor",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "K2-specific motor control module"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "fan_feedback",
+          "confidence": 65,
+          "reason": "Creality fan-tachometer module. A captured real K1C reports it too, so it evidences Creality's range and not this model; the model is the hostname's and bed size's to name. Weight left as-is deliberately: re-scoring or dropping it wants a real K2 discovery snapshot, and no fixture has one"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "creality",
+          "confidence": 60,
+          "reason": "Hostname contains 'creality'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "k2",
+          "confidence": 85,
+          "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_ai",
+          "confidence": 60,
+          "reason": "K2 AI print monitoring"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "filament_rack",
+          "confidence": 65,
+          "reason": "K2 filament rack module"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "measure": "declared_bed",
+          "min_x": 250,
+          "max_x": 270,
+          "min_y": 250,
+          "max_y": 270,
+          "confidence": 55,
+          "reason": "Declared bed ~260mm (base K2); separates the base K2 from the K2 Pro and K2 Plus once the K2 platform is identified. Measures the bed size Creality's product_param macro declares; 260 is Creality's spec for the base K2, not a captured value. The window is +/-10mm, symmetric like the Pro's 290-310 and the Plus's 340-360",
+          "separator": true
         }
       ],
       "_print_start_default_phases_comment": "Measured on a K2 Plus 2026-08-18 (three captured prints): three homing rail rounds ~15s; nozzle wipe plus both BOX_NOZZLE_CLEAN passes ~60s; the bed-mesh toggle is optional (emit_when_disabled: false) and its check-passed validation runs ~6s - a failed check re-meshes (67-pt adaptive) and the prediction history learns that after the first such print. Heating is omitted - the thermal model owns those.",
@@ -1657,12 +2848,15 @@
     },
     {
       "id": "creality_k1c",
+      "enclosed": true,
       "name": "Creality K1C",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
       "image": "creality-k1c.png",
       "probe_type": "prtouch_v2",
       "preset": "k1c",
+      "preset_default": true,
+      "_preset_default_comment": "The k1c family's default: a K1C preset install whose detection names no K1C machine persists this entry, the base model without CFS, rather than database order",
       "print_start_profile": "creality_k1",
       "_print_start_default_phases_comment": "Measured on a K1C 2026-08-19 (flowrate print, full prep chain): homing via CX_ROUGH_G28 ran 60s vs the 30s generic default; the nozzle wipe (CLEAR_NOZZLE_QUICK rounds) ran ~85s; a check-passed mesh (4-corner validation + 25-point sweep at 5.5s/point) ran 123s. Heating phases are omitted - the thermal model owns those.",
       "print_start_default_phases": {
@@ -1687,6 +2881,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1735,6 +2935,9 @@
     },
     {
       "id": "creality_k1c_cfs",
+      "variant_of": "creality_k1c",
+      "variant_label": "CFS",
+      "enclosed": true,
       "name": "Creality K1C (with CFS)",
       "manufacturer": "Creality",
       "toolhead_style": "creality_k1",
@@ -1765,6 +2968,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1792,8 +3001,16 @@
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "^box$",
-          "confidence": 95,
-          "reason": "CFS filament system detected (K1 official upgrade ≥ v2.3.5.33)"
+          "confidence": 45,
+          "reason": "CFS box object. Every CFS-equipped Creality carries it, so it narrows a machine to the range and never to a model; the model is the hostname's and bed size's to name",
+          "corroborating": true
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 0,
+          "reason": "This entry is the CFS-equipped variant; a reported object list without the box object is the plain machine"
         },
         {
           "type": "hostname_match",
@@ -1846,6 +3063,12 @@
       "console_filters": [
         "creality_macro_chatter"
       ],
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -1903,6 +3126,12 @@
       "display": {
         "resolution": "320x240",
         "notes": "Stock 3.2\" foldable color LCD; HelixScreen runs on a companion display"
+      },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
       },
       "heuristics": [
         {
@@ -1971,6 +3200,12 @@
         "touch_type": "resistive",
         "notes": "TSC2007 resistive touchscreen; requires affine calibration"
       },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -2038,6 +3273,12 @@
         "touch_type": "resistive",
         "notes": "NS2009 I2C resistive ADC; axes may be hardware-swapped; requires affine calibration"
       },
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -2087,6 +3328,29 @@
           "pattern": "ender-3-v3-ke",
           "confidence": 95,
           "reason": "Hostname contains 'ender-3-v3-ke'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "nebula",
+          "confidence": 50,
+          "reason": "Creality Nebula Pad host (hostname 'Nebula'). The pad drives the Ender-3 V3 SE/KE and retrofits onto an Ender-3 / Pro / V2, so it names the family, never the model"
+        },
+        {
+          "type": "cpu_arch_match",
+          "field": "cpu_arch",
+          "pattern": "mips",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "MIPS host (Nebula Pad's Ingenic X2000E) - shared with FlashForge and the K1 line, so it supports a Nebula Pad identification and never establishes one"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "CX_PRINT_LEVELING_CALIBRATION",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "Creality stock-firmware macro set (Nebula Pad, K1 line) - names the vendor's firmware, not a model"
         }
       ]
     },
@@ -2191,6 +3455,29 @@
           "pattern": "ender-3",
           "confidence": 85,
           "reason": "Hostname contains 'ender-3'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "nebula",
+          "confidence": 50,
+          "reason": "Creality Nebula Pad host (hostname 'Nebula'). The pad drives the Ender-3 V3 SE/KE and retrofits onto an Ender-3 / Pro / V2, so it names the family, never the model"
+        },
+        {
+          "type": "cpu_arch_match",
+          "field": "cpu_arch",
+          "pattern": "mips",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "MIPS host (Nebula Pad's Ingenic X2000E) - shared with FlashForge and the K1 line, so it supports a Nebula Pad identification and never establishes one"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "CX_PRINT_LEVELING_CALIBRATION",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "Creality stock-firmware macro set (Nebula Pad, K1 line) - names the vendor's firmware, not a model"
         }
       ]
     },
@@ -2350,17 +3637,27 @@
           "pattern": "cr-10",
           "confidence": 85,
           "reason": "Hostname contains 'cr-10'"
+        },
+        {
+          "type": "hostname_exclude",
+          "field": "hostname",
+          "pattern": "ducr10",
+          "confidence": 0,
+          "reason": "A DuCR10 hostname contains 'cr10'; it is not a Creality CR-10"
         }
       ]
     },
     {
       "id": "elegoo_centauri_carbon",
+      "enclosed": true,
       "name": "Elegoo Centauri Carbon",
       "manufacturer": "Elegoo",
       "image": "elegoo-centauri-carbon.png",
       "preset": "cc1",
-      "_calibration_comment": "COSMOS's BED_MESH_CALIBRATE is a macro that heats the bed to BED_TEMP, homes, cleans the nozzle, tares the load cell, probes, then measures the Z offset. It needs nothing sent ahead of it, which bed_mesh_self_prepares records: the app sends no preheat, homing or probe preparation before it. Its M190/M109 wait for a hot bed to cool, so BED_TEMP never asks for less than a bed above 60C already has, even when a lower target is set. {profile_arg} stores the mesh under the chosen name as it completes; the Z-offset step clears the active mesh right after, so it cannot be saved from there.",
-      "_screws_tilt_comment": "COSMOS replaces SCREWS_TILT_CALCULATE with a macro (rename_existing: SCREWS_TILT_CALCULATE_BASE) that tares the load cell, runs Klipper's calculation, parks, then opens a Manual Leveling prompt measuring every screw against a fixed bed height (z_bed_level + position_endstop - 4) rather than against a base screw. The shipped sequence is that macro without its prompt, so the Bed Screws panel shows Klipper's base-relative turns. Firmware without the wrapper runs the stock command.",
+      "z_offset_calibration_strategy": "endstop",
+      "_z_offset_comment": "COSMOS homes Z on the PG8 switch with a zero-referenced mesh, and its own CALIBRATE_Z_OFFSET saves with Z_OFFSET_APPLY_ENDSTOP. With nozzle_z_homing on, the load cell sets Z0 instead and Z_OFFSET_APPLY_ENDSTOP refuses.",
+      "_calibration_comment": "COSMOS's BED_MESH_CALIBRATE is a macro that heats the bed to BED_TEMP, homes, cleans the nozzle, tares the load cell, probes, then measures the Z offset. It needs nothing sent ahead of it (bed_mesh_self_prepares); its M190/M109 wait for a hot bed to cool, so BED_TEMP never asks for less than a bed above 60C already has, even when a lower target is set. {profile_arg} stores the mesh under the chosen name as it completes; the Z-offset step clears the active mesh right after, so it cannot be saved from there.",
+      "_screws_tilt_comment": "COSMOS replaces SCREWS_TILT_CALCULATE with a macro (rename_existing: SCREWS_TILT_CALCULATE_BASE) that tares the load cell, runs Klipper's calculation, parks, then opens a Manual Leveling prompt measuring every screw against a fixed bed height (z_bed_level + position_endstop - 4) rather than against a base screw. The shipped sequence is that macro without its prompt, so the Bed Screws panel shows Klipper's base-relative turns. Firmware without the wrapper runs the stock command, and the cosmos_load_cell_tare rule tares ahead of it.",
       "calibration": {
         "bed_mesh_gcode": "BED_MESH_CALIBRATE{profile_arg} BED_TEMP={bed_temp}",
         "bed_mesh_self_prepares": true,
@@ -2368,9 +3665,10 @@
         "screws_tilt_self_prepares": true
       },
       "print_start_profile": "cosmos_cc1",
-      "_print_start_default_phases_comment": "COSMOS PRINT_START, measured on a CC1 running 26.08 (2026-09-14, cold start, 105C bed / 260C nozzle): both heaters set without waiting, G28 through homing_override ~23s, M190, a heat soak of cosmos.conf heatsoak minutes (60s by default), the stored default mesh loaded in under a second (adaptive_mesh probes a new mesh instead, which the history learns), SMART_PARK, M109, then a KAMP line purge ~13s. Heating and the soak are omitted: the thermal model owns heating, and no phase here can hold the soak, so the first recorded total carries it.",
+      "_print_start_default_phases_comment": "COSMOS PRINT_START, measured on a CC1 running 26.08 (2026-09-14, cold start, 105C bed / 260C nozzle): both heaters set without waiting, G28 through homing_override ~23s, M190, a heat soak of cosmos.conf heatsoak minutes (60s by default; cosmos_cc1.json holds the pre-print open for the minutes it announces), the stored default mesh loaded in under a second (adaptive_mesh probes a new mesh instead, which the history learns), SMART_PARK, M109, then a KAMP line purge ~13s. Heating is omitted: the thermal model owns it.",
       "print_start_default_phases": {
         "HOMING": 25,
+        "SOAKING": 60,
         "BED_MESH": 2,
         "PURGING": 15
       },
@@ -2850,11 +4148,18 @@
     },
     {
       "id": "qidi_x_max_3",
+      "enclosed": true,
       "name": "Qidi X-Max 3",
       "manufacturer": "Qidi",
       "image": "qidi-x-max-3.png",
       "print_start_profile": "qidi",
       "notes": "Stock display is a TJC HMI on serial bus. Not supported without screen replacement (HDMI/DSI touchscreen required).",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -2944,12 +4249,19 @@
     },
     {
       "id": "qidi_plus_4",
+      "enclosed": true,
       "name": "Qidi Plus 4",
       "manufacturer": "Qidi",
       "image": "qidi-plus-4.png",
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
       "notes": "Stock display is a TJC HMI on serial bus. Not supported without screen replacement (HDMI/DSI touchscreen required). Compatible with the QIDI Box filament changer (4-slot hub-style, chainable to 16).",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3043,11 +4355,18 @@
     },
     {
       "id": "qidi_x_plus_3",
+      "enclosed": true,
       "name": "Qidi X-Plus 3",
       "manufacturer": "Qidi",
       "image": "qidi-x-plus-3.png",
       "print_start_profile": "qidi",
       "notes": "Stock display is a TJC HMI on serial bus. Not supported without screen replacement (HDMI/DSI touchscreen required).",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3137,11 +4456,18 @@
     },
     {
       "id": "qidi_q1_pro",
+      "enclosed": true,
       "name": "Qidi Q1 Pro",
       "manufacturer": "Qidi",
       "image": "qidi-q1-pro.png",
       "print_start_profile": "qidi",
       "notes": "Stock display is a TJC HMI (TJC4827X243_011) on serial bus at 480x272. Not supported without screen replacement.",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3214,11 +4540,18 @@
     },
     {
       "id": "qidi_x_smart_3",
+      "enclosed": true,
       "name": "Qidi X-Smart 3",
       "manufacturer": "Qidi",
       "image": "qidi-x-smart-3.png",
       "print_start_profile": "qidi",
       "notes": "Smallest of the Qidi 3-series (175x180x170 build volume, passive enclosure, no active chamber heater). Stock display is a TJC HMI on serial bus at 480x272 -- on-device install requires screen replacement. Works without modification as a remote target when HelixScreen runs on a separate touchscreen.",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3277,6 +4610,7 @@
     },
     {
       "id": "qidi_max_4",
+      "enclosed": true,
       "name": "Qidi Max 4",
       "manufacturer": "Qidi",
       "image": "qidi-max-4.png",
@@ -3284,6 +4618,12 @@
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
       "notes": "Linux framebuffer display. Detection + preset are community-tested on-device; the QIDI Box is detected/read via the qidi_box backend, but Max 4 box CONTROL diverges from the Q2/Plus 4 -- eject/unload uses the multi_color_controller dialect (MULTI_COLOR_BOX_UNLOAD SLOT=slotN), not the shared box_stepper FORCE_MOVE primitive (rejected as 'Invalid pin value'). Per-model box dispatch tracked in prestonbrown/helixscreen#1083.",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "kinematics_exclude",
@@ -3384,12 +4724,14 @@
           "field": "mcu",
           "pattern": "STM32F407",
           "confidence": 35,
-          "reason": "STM32F407 main MCU (QIDI new-generation board)"
+          "reason": "STM32F407 main MCU (QIDI new-generation board)",
+          "corroborating": true
         }
       ]
     },
     {
       "id": "qidi_q2",
+      "enclosed": true,
       "name": "Qidi Q2",
       "manufacturer": "Qidi",
       "image": "qidi-q2.png",
@@ -3397,6 +4739,13 @@
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
       "notes": "Compatible with the QIDI Box filament changer (4-slot hub-style, chainable to 16).",
+      "plr": {
+        "tier": 2,
+        "backend": "qidi_print_state",
+        "storage": "emmc",
+        "z_holds_unpowered": true,
+        "note": "Tier 2 replicates QIDI's own stock resume, which already trusts the Z the steppers held. Verified on a Q2 (fw 01.01.02.01) with host-stack kills through QIDI's resume; a real power pull has not been run."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3479,6 +4828,141 @@
           "field": "mcu",
           "pattern": "STM32F407",
           "confidence": 35,
+          "reason": "STM32F407 main MCU (QIDI new-generation board)",
+          "corroborating": true
+        }
+      ]
+    },
+    {
+      "id": "qidi_plus_5",
+      "name": "Qidi Plus 5",
+      "manufacturer": "Qidi",
+      "image": "qidi-plus-5.png",
+      "enclosed": true,
+      "preset": "qidi_plus5",
+      "print_start_profile": "qidi",
+      "ams_type": "qidi_box",
+      "notes": "New-generation QIDI board (RK3308 host, STM32F407 main MCU) with a 480x800 Linux framebuffer display, so HelixScreen runs on-device. Same generation as the Q2 and Max 4. Compatible with the QIDI Box filament changer (4-slot hub-style, chainable to 16). The panel is a portrait 480x800 mounted sideways; HelixScreen's rotation is set by the preset.",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "reason": "Qidi Plus 5 is corexy; a cartesian printer is never a Qidi (telemetry: 100% of Qidi report corexy)"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "sensor_required",
+          "field": "sensors",
+          "pattern": "Chamber_Thermal_Protection",
+          "reason": "Exclude any machine lacking the QIDI chamber thermal protection sensor - the QIDI family marker - so bed size alone never identifies a Plus 5"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "plus5",
+          "confidence": 95,
+          "reason": "Hostname contains 'plus5'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "plus-5",
+          "confidence": 95,
+          "reason": "Hostname contains 'plus-5'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "qidi",
+          "confidence": 50,
+          "reason": "Hostname contains 'qidi'"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 324,
+          "max_x": 342,
+          "min_y": 336,
+          "max_y": 354,
+          "confidence": 92,
+          "identifying": true,
+          "reason": "Stepper travel ~333x345mm: the unique Qidi Plus 5 bed (Q2 ~275, Max 4 ~390). Identified by size but gated: the entry requires the QIDI-only Chamber_Thermal_Protection sensor (sensor_required), so a nameless corexy of this size without it is excluded rather than saved as a Plus 5."
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber",
+          "confidence": 80,
+          "corroborating": true,
+          "reason": "Active chamber heater (QIDI enclosed range; class evidence)"
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "Chamber_Thermal_Protection",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "Chamber thermal protection sensor (QIDI stock config)"
+        },
+        {
+          "type": "fan_match",
+          "field": "fans",
+          "pattern": "auxiliary_cooling_fan",
+          "confidence": 80,
+          "corroborating": true,
+          "reason": "Auxiliary cooling fan (QIDI new-gen layout)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "multi_color_controller",
+          "confidence": 45,
+          "corroborating": true,
+          "reason": "QIDI multi-color controller object (QIDI Box host; shared by the Q2/Plus 4/Max 4)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 40,
+          "corroborating": true,
+          "reason": "probe_air object (QIDI stock firmware, shared across the range)"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "M4029",
+          "confidence": 65,
+          "corroborating": true,
+          "reason": "M4029 calibration macro (QIDI stock firmware, shared across the range)"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "CLEAR_NOZZLE",
+          "confidence": 60,
+          "corroborating": true,
+          "reason": "CLEAR_NOZZLE macro (common on QIDI printers)"
+        },
+        {
+          "type": "mcu_match",
+          "field": "mcu",
+          "pattern": "STM32F407",
+          "confidence": 35,
+          "corroborating": true,
           "reason": "STM32F407 main MCU (QIDI new-generation board)"
         }
       ]
@@ -3488,6 +4972,11 @@
       "name": "FLSUN V400",
       "manufacturer": "FLSUN",
       "image": "flsun-delta.png",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3518,7 +5007,8 @@
           "field": "hostname",
           "pattern": "flsun",
           "confidence": 90,
-          "reason": "Hostname contains 'flsun'"
+          "reason": "Hostname contains 'flsun'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -3533,7 +5023,8 @@
           "pattern": "GD32F303",
           "confidence": 40,
           "reason": "GD32F303 MCU (MKS Robin Nano V2 clone)",
-          "corroborating": true
+          "corroborating": true,
+          "separator": true
         }
       ]
     },
@@ -3542,6 +5033,11 @@
       "name": "FLSUN Super Racer",
       "manufacturer": "FLSUN",
       "image": "flsun-delta.png",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3562,7 +5058,8 @@
           "field": "hostname",
           "pattern": "flsun",
           "confidence": 90,
-          "reason": "Hostname contains 'flsun'"
+          "reason": "Hostname contains 'flsun'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -3598,7 +5095,8 @@
           "pattern": "GD32F303",
           "confidence": 40,
           "reason": "GD32F303 MCU (MKS Robin Nano)",
-          "corroborating": true
+          "corroborating": true,
+          "separator": true
         }
       ]
     },
@@ -3607,6 +5105,11 @@
       "name": "FLSUN Delta",
       "manufacturer": "FLSUN",
       "image": "flsun-delta.png",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3634,23 +5137,109 @@
           "field": "hostname",
           "pattern": "flsun",
           "confidence": 90,
-          "reason": "Hostname contains 'flsun'"
+          "reason": "Hostname contains 'flsun'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
           "field": "hostname",
           "pattern": "delta",
           "confidence": 60,
-          "reason": "Hostname contains 'delta'"
+          "reason": "Hostname contains 'delta'",
+          "corroborating": true
+        }
+      ]
+    },
+    {
+      "id": "flsun_s1",
+      "enclosed": true,
+      "name": "FLSUN S1 / S1 Pro",
+      "manufacturer": "FLSUN",
+      "image": "flsun-s1.png",
+      "z_offset_calibration_strategy": "endstop",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
+      "heuristics": [
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "delta_calibrate",
+          "reason": "The S1 is a delta; a reported object list without delta_calibrate is another machine"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "delta",
+          "confidence": 90,
+          "reason": "Delta kinematics"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "delta_calibrate",
+          "confidence": 95,
+          "reason": "Delta calibration present (delta printer signature)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^gcode_button motor_a$",
+          "confidence": 95,
+          "reason": "Closed-loop motor board status buttons (gcode_button motor_a/b/c, stock FLSUN OS and Open Source Edition)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "drying_box",
+          "confidence": 90,
+          "reason": "Built-in filament drying box (drying_box_heater/drying_box_fan stock, heater_generic drying_box on Open Source Edition)"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "flsun",
+          "confidence": 90,
+          "reason": "Hostname contains 'flsun'",
+          "corroborating": true
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "flsun-s1",
+          "confidence": 95,
+          "reason": "Hostname contains 'flsun-s1' (FLSUN OS Open Source Edition names the host FLSUN-S1-XXXX)"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "flsun_s1",
+          "confidence": 95,
+          "reason": "Hostname contains 'flsun_s1'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "flsuns1",
+          "confidence": 95,
+          "reason": "Hostname contains 'flsuns1'"
         }
       ]
     },
     {
       "id": "flsun_t1_pro",
+      "enclosed": true,
       "name": "FLSUN T1 Pro",
       "manufacturer": "FLSUN",
-      "image": "flsun-delta.png",
+      "image": "flsun-t1-pro.png",
       "preset": "flsun_t1",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3695,6 +5284,11 @@
       "name": "Doron Velta",
       "manufacturer": "Doron",
       "image": "doron_velta.png",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3722,7 +5316,8 @@
           "field": "hostname",
           "pattern": "doron",
           "confidence": 85,
-          "reason": "Hostname contains 'doron'"
+          "reason": "Hostname contains 'doron'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -3755,6 +5350,11 @@
       "name": "Venture Delta",
       "manufacturer": "Venture",
       "image": "venture-delta.png",
+      "plr": {
+        "tier": 0,
+        "reason": "delta_kinematics",
+        "note": "A delta cannot home X and Y without moving the nozzle down; the plugin also refuses delta kinematics at runtime."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -3782,7 +5382,8 @@
           "field": "hostname",
           "pattern": "venture",
           "confidence": 90,
-          "reason": "Hostname contains 'venture'"
+          "reason": "Hostname contains 'venture'",
+          "corroborating": true
         },
         {
           "type": "build_volume_range",
@@ -4152,6 +5753,10 @@
       "name": "Sovol SV08",
       "manufacturer": "Sovol",
       "image": "sovol-sv08.png",
+      "plr": {
+        "tier": 1,
+        "note": "Four Z lead screws hold the levelled gantry unpowered, so assisted Z resumes it without re-levelling. Listed so the plugin's quad_gantry_level check for unlisted printers does not refuse it. Not yet run on hardware."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -4210,7 +5815,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4241,6 +5847,10 @@
       "name": "Sovol SV08 Max",
       "manufacturer": "Sovol",
       "image": "sovol-sv08-max.png",
+      "plr": {
+        "tier": 1,
+        "note": "Four Z lead screws hold the levelled gantry unpowered, so assisted Z resumes it without re-levelling. Listed so the plugin's quad_gantry_level check for unlisted printers does not refuse it. Not yet run on hardware."
+      },
       "heuristics": [
         {
           "type": "kinematics_match",
@@ -4292,7 +5902,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4338,7 +5949,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4391,7 +6003,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4407,6 +6020,7 @@
       "name": "Sovol SV06 ACE",
       "manufacturer": "Sovol",
       "image": "sovol-sv06-ace.png",
+      "notes": "smart_effector is weighted as keystone hardware (90) because hostname-free ACE identification rests on it clearing the separator bar. Mainline Klipper also ships smart_effector for Duet3D probe boards, so a rare Duet3D rig reporting it with a 200-240mm bed and no hostname is an accepted collision - it is misidentified as an ACE rather than declined, because a lower weight would leave the load-cell stack below the separator bar and hostname-free ACEs would go ambiguous.",
       "preset": "sovol_sv06_ace",
       "display": {
         "resolution": "480x272",
@@ -4431,13 +6045,14 @@
           "min_y": 200,
           "max_y": 240,
           "confidence": 50,
-          "reason": "Build volume ~220mm (SV06 ACE size)"
+          "reason": "Build volume ~220mm (SV06 ACE size)",
+          "separator": true
         },
         {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "smart_effector",
-          "confidence": 72,
+          "confidence": 90,
           "reason": "smart_effector load-cell nozzle probe (ACE; plain SV06 uses inductive probe)"
         },
         {
@@ -4459,7 +6074,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4512,7 +6128,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4535,6 +6152,7 @@
       "name": "Sovol SV06 Plus ACE",
       "manufacturer": "Sovol",
       "image": "sovol-sv06-plus-ace.png",
+      "notes": "smart_effector is weighted as keystone hardware (90) because hostname-free ACE identification rests on it clearing the separator bar. Mainline Klipper also ships smart_effector for Duet3D probe boards, so a rare Duet3D rig reporting it with a 280-320mm bed and no hostname is an accepted collision - it is misidentified as an ACE rather than declined, because a lower weight would leave the load-cell stack below the separator bar and hostname-free ACEs would go ambiguous.",
       "display": {
         "resolution": "480x272",
         "touch_controller": "goodix",
@@ -4558,13 +6176,14 @@
           "min_y": 280,
           "max_y": 320,
           "confidence": 60,
-          "reason": "Build volume ~300mm (SV06 Plus ACE size)"
+          "reason": "Build volume ~300mm (SV06 Plus ACE size)",
+          "separator": true
         },
         {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "smart_effector",
-          "confidence": 72,
+          "confidence": 90,
           "reason": "smart_effector load-cell nozzle probe (ACE; plain SV06 Plus uses inductive probe)"
         },
         {
@@ -4586,7 +6205,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4653,7 +6273,8 @@
           "field": "hostname",
           "pattern": "sovol",
           "confidence": 85,
-          "reason": "Hostname contains 'sovol'"
+          "reason": "Hostname contains 'sovol'",
+          "corroborating": true
         },
         {
           "type": "hostname_match",
@@ -4867,6 +6488,8 @@
       "manufacturer": "Anycubic",
       "image": "anycubic-kobra-3.png",
       "preset": "anycubic_kobra_3",
+      "preset_default": true,
+      "_preset_default_comment": "The anycubic_kobra_3 family's default: a preset install whose detection names no Kobra 3 machine persists this entry, the base model rather than the V2, rather than database order",
       "print_start_profile": "anycubic_kobra",
       "heuristics": [
         {
@@ -4982,6 +6605,13 @@
           "pattern": "k3v2",
           "confidence": 96,
           "reason": "Hostname contains 'k3v2'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "anycubic",
+          "confidence": 80,
+          "reason": "Hostname contains 'anycubic'"
         }
       ]
     },
@@ -5044,6 +6674,79 @@
           "pattern": "kobra-3-max",
           "confidence": 97,
           "reason": "Hostname contains 'kobra-3-max'"
+        }
+      ]
+    },
+    {
+      "id": "anycubic_kobra_x",
+      "name": "Anycubic Kobra X",
+      "manufacturer": "Anycubic",
+      "image": "anycubic-kobra-x.png",
+      "print_start_profile": "anycubic_kobra",
+      "heuristics": [
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 40,
+          "reason": "Cartesian kinematics (bedslinger) - confirmed via a Kobrian Kobra X printer.cfg"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^kx_toolchanger$",
+          "confidence": 95,
+          "reason": "KX multi-material head toolchanger (Kobra X kx_multimaterial.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^kx_selector$",
+          "confidence": 92,
+          "reason": "KX filament selector (Kobra X kx_multimaterial.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^kx_filament$",
+          "confidence": 90,
+          "reason": "KX filament manager (Kobra X kx_multimaterial.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^motor_link$",
+          "confidence": 50,
+          "corroborating": true,
+          "reason": "Corroboration only: Anycubic's closed-loop motor link (NF026) may ride on other Anycubic boards ported to Klipper"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "kobrian-kx",
+          "confidence": 95,
+          "reason": "Hostname contains 'kobrian-kx' (the Kobrian image names a Kobra X host kobrian-kx-<suffix>)"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "kobrax",
+          "confidence": 97,
+          "reason": "Hostname contains 'kobrax'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "kobra-x",
+          "confidence": 97,
+          "reason": "Hostname contains 'kobra-x'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "anycubic",
+          "confidence": 80,
+          "reason": "Hostname contains 'anycubic'"
         }
       ]
     },
@@ -5194,6 +6897,7 @@
     },
     {
       "id": "anycubic_kobra_s1",
+      "enclosed": true,
       "name": "Anycubic Kobra S1",
       "manufacturer": "Anycubic",
       "image": "anycubic-kobra-s1.png",
@@ -5263,6 +6967,7 @@
     },
     {
       "id": "anycubic_kobra_s1_max",
+      "enclosed": true,
       "name": "Anycubic Kobra S1 Max",
       "manufacturer": "Anycubic",
       "image": "anycubic-kobra-s1-max.png",
@@ -5830,16 +7535,38 @@
     },
     {
       "id": "snapmaker_u1",
+      "enclosed": true,
       "name": "Snapmaker U1",
       "manufacturer": "Snapmaker",
       "image": "snapmaker-u1.png",
+      "image_variants": [
+        {
+          "when": {
+            "enclosure_top": true
+          },
+          "image": "snapmaker-u1-tophat.png"
+        },
+        {
+          "when": {
+            "chamber_heater": true
+          },
+          "image": "snapmaker-u1-tophat.png"
+        }
+      ],
       "toolhead_style": "snapmaker_u1",
       "probe_type": "eddy_current",
       "preset": "snapmaker_u1",
       "z_offset_calibration_strategy": "firmware_managed",
       "z_offset_persists": false,
+      "z_offset_save": "probe",
       "tool_change_resets_z_offset": true,
       "print_start_profile": "snapmaker_u1",
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
       "heuristics": [
         {
           "type": "object_exists",
@@ -5985,27 +7712,48 @@
           "reason": "Per-tool fan e3_fan (Snapmaker U1 naming)"
         },
         {
-          "type": "object_exists",
-          "field": "printer_objects",
-          "pattern": "purifier",
-          "confidence": 75,
-          "reason": "Built-in air purifier (Snapmaker U1 feature)"
-        },
-        {
-          "type": "macro_match",
-          "field": "macros",
-          "pattern": "EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL",
-          "confidence": 85,
-          "reason": "U1-specific multi-tool probe calibration macro"
-        },
-        {
           "type": "cpu_arch_match",
           "field": "cpu_arch",
           "pattern": "aarch64",
           "confidence": 10,
           "reason": "ARM64 architecture (low confidence, stacks with other signals)"
         }
-      ]
+      ],
+      "pre_print_options": {
+        "options": [
+          {
+            "id": "bed_mesh",
+            "category": "mechanical",
+            "order": 10,
+            "default_enabled": true,
+            "strategy": "pre_start_gcode",
+            "gcode_template": "SET_PRINT_PREFERENCES BED_LEVEL={value}",
+            "emit_when_disabled": true
+          },
+          {
+            "id": "flow_calibrate",
+            "category": "quality",
+            "order": 10,
+            "default_enabled": false,
+            "label_key": "Pressure Advance Calibration",
+            "needs_material": true,
+            "strategy": "pre_start_gcode",
+            "gcode_template": "SET_PRINT_PREFERENCES FLOW_CALIBRATE={value}",
+            "emit_when_disabled": true
+          },
+          {
+            "id": "u1_timelapse",
+            "capability": "timelapse",
+            "category": "monitoring",
+            "order": 10,
+            "default_enabled": false,
+            "label_key": "Record Timelapse",
+            "strategy": "pre_start_gcode",
+            "gcode_template": "SET_PRINT_PREFERENCES TIME_LAPSE_CAMERA={value}",
+            "emit_when_disabled": true
+          }
+        ]
+      }
     },
     {
       "id": "lemontron",
@@ -6283,11 +8031,61 @@
       ]
     },
     {
+      "id": "vzbot",
+      "name": "VzBot",
+      "aliases": [
+        "VzBot 330",
+        "VzBot 235"
+      ],
+      "manufacturer": "VzBot",
+      "image": "vzbot.png",
+      "heuristics": [
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "vzbot",
+          "confidence": 80,
+          "reason": "Hostname contains 'vzbot'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "vz330",
+          "confidence": 85,
+          "reason": "Hostname contains 'vz330' (VzBot 330)"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "RSCS",
+          "confidence": 60,
+          "reason": "RSCS_on/RSCS_off cooling macros (VzBot default config pack)"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "RETRACTIONLENGTH",
+          "confidence": 55,
+          "reason": "SET_RETRACTIONLENGTH macro (VzBot default config pack)"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 30,
+          "reason": "CoreXY kinematics",
+          "corroborating": true
+        }
+      ]
+    },
+    {
       "id": "duender_medusahc",
+      "variant_of": "duender",
+      "variant_label": "MedusaHC",
       "name": "Duender (MedusaHC)",
       "manufacturer": "Irbis3D",
       "image": "duender.png",
-      "notes": "Duender CoreXY (Irbis3D) fitted with the MedusaHC hotend changer. Two config shapes exist. The reference one is klipper-toolchanger plus MedusaHC's own pin_watch extra, both alongside [medusahc]; a single fork folds the dock sensing into [medusahc] + [medusahc_tool N] and ships neither pin_watch nor toolchanger. Both are scored here, the fork as compatibility rather than as a second mainline. Everything else (toolchanger/tool_count/corexy) describes any multi-tool CoreXY and would claim machines that are not this one. The bare-Duender hostname deliberately does NOT appear here, or the 'duender' entry could never outscore this one; a DuCR10 hostname is excluded instead, since the MedusaHC signals alone cannot tell the two frames apart.",
+      "notes": "Duender CoreXY (Irbis3D) fitted with the MedusaHC hotend changer. MedusaHC's own pin_watch extra and its Python controller's [medusahc] are scored here, with or without klipper-toolchanger beside them. Everything else (toolchanger/tool_count/corexy) describes any multi-tool CoreXY and would claim machines that are not this one. The bare-Duender hostname deliberately does NOT appear here, or the 'duender' entry could never outscore this one; a DuCR10 hostname is excluded instead, since the MedusaHC signals alone cannot tell the two frames apart.",
       "heuristics": [
         {
           "type": "object_exists",
@@ -6301,7 +8099,7 @@
           "field": "printer_objects",
           "pattern": "medusahc",
           "confidence": 92,
-          "reason": "MedusaHC registers [medusahc]; a fork carries it with no pin_watch and no klipper-toolchanger at all"
+          "reason": "MedusaHC's Python controller registers [medusahc], with or without klipper-toolchanger"
         },
         {
           "type": "hostname_match",
@@ -6328,6 +8126,8 @@
     },
     {
       "id": "ducr10_medusahc",
+      "variant_of": "ducr10",
+      "variant_label": "MedusaHC",
       "name": "DuCR10 (MedusaHC)",
       "manufacturer": "Irbis3D",
       "image": "ducr10.png",
@@ -6338,7 +8138,7 @@
           "field": "printer_objects",
           "pattern": "medusahc",
           "confidence": 92,
-          "reason": "MedusaHC registers [medusahc]; one fork carries the dock sensing in it too, with no pin_watch"
+          "reason": "MedusaHC's Python controller registers [medusahc], with or without klipper-toolchanger"
         },
         {
           "type": "object_exists",

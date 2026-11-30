@@ -1,0 +1,2 @@
+<?xml version="1.0"?><component><api><prop name="line_subject" type="string" default=""/><prop name="shown_subject" type="string" default=""/></api><view extends="leader_line" style_line_width="1" style_line_color="#text_muted"><style name="styles.leader_dotted"/><bind_flag_if cond="ps_callout_mode eq 0 or ps_callout_mode eq 2 or ${line_subject} eq 0 or ${shown_subject} eq 0"
+                  flag="hidden"/></view></component>

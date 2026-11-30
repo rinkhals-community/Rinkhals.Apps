@@ -1,0 +1,8 @@
+<?xml version="1.0"?><component><api><prop name="icon" type="string" default="puzzle_outline"/><prop name="disabled" type="string" default="false"/><prop name="no_reason" type="string" default="true"/></api><styles><style name="greyed" opa="128"/></styles><view extends="lv_obj"
+        width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
+        style_radius="#border_radius" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="true"
+        focusable="false" disabled="$disabled"><style name="styles.press_wash" selector="pressed"/><style name="greyed" selector="disabled"/><ui_button name="item_button"
+               width="100%" height="#button_height_sm" icon="$icon" text=" " long_mode="dots" variant="ghost"
+               clickable="false" event_bubble="true" style_flex_main_place="start" label_align="start"/><text_small name="item_reason"
+                width="100%" text="" long_mode="wrap" hidden="$no_reason" style_text_color="#text_muted"
+                style_pad_left="#space_sm" clickable="false" event_bubble="true"/><event_cb trigger="clicked" callback="plugin_menu_row_cb"/></view></component>

@@ -4,14 +4,36 @@
   "progress_mode": "weighted",
   "adaptive_meshing": true,
   "position_signals": true,
-  "cfs_signals": true,
   "signal_formats": [],
+  "tag_patterns": [
+    {
+      "pattern": "^(?=.*(?:num:|velocity:))(?:(?!percent).)*percent[: ]*\\s*\\+?([0-9]+(?:\\.[0-9]*)?(?:[eE][+-]?[0-9]+)?|\\.[0-9]+(?:[eE][+-]?[0-9]+)?)",
+      "case_sensitive": true,
+      "phase": "PURGING",
+      "message": "Purging",
+      "progress_group": 1
+    },
+    {
+      "pattern": "\\[box\\] cut sensor detected|\\[box\\] cut to return|BOX_LOAD_MATERIAL",
+      "case_sensitive": true,
+      "phase": "INITIALIZING",
+      "message": "Loading Filament..."
+    }
+  ],
   "response_patterns": [
     {
       "pattern": "_handle_home_rails_begin|x_park = ",
       "phase": "HOMING",
       "message": "Homing...",
       "weight": 10
+    },
+    {
+      "pattern": "\\[NOZZLE_CLEAR\\] START",
+      "case_sensitive": true,
+      "phase": "CLEANING",
+      "message": "Cleaning Nozzle...",
+      "weight": 5,
+      "owns": ["PURGING"]
     },
     {
       "pattern": "NOZZLE_CLEAR|BOX_NOZZLE_CLEAN|nozzle.?clean",
@@ -49,14 +71,5 @@
       "message": "Flushing Filament...",
       "weight": 5
     }
-  ],
-  "phase_weights": {
-    "HOMING": 10,
-    "CLEANING": 5,
-    "HEATING_BED": 20,
-    "HEATING_NOZZLE": 20,
-    "Z_TILT": 10,
-    "BED_MESH": 10,
-    "PURGING": 5
-  }
+  ]
 }

@@ -1,3 +1,4 @@
-<?xml version="1.0"?><component><api><prop name="label" type="string" default="Action"/></api><px name="chip_height" value="36"/><px name="chip_radius" value="18"/><px name="chip_min_width" value="64"/><view name="led_action_chip"
-        extends="ui_button" height="#chip_height" variant="secondary" text="$label" style_radius="#chip_radius"
-        style_min_width="#chip_min_width"/></component>
+<?xml version="1.0"?><component><api><prop name="label" type="string" default="Action"/><prop name="label_tag" type="string" default=""/><prop name="active_subject" type="string" default=""/><prop name="active_value" type="string" default="0"/></api><view extends="ui_button"
+        height="#led_chip_height" variant="ghost" text="$label" translation_tag="$label_tag"
+        style_radius="#led_chip_height" style_min_width="#led_chip_min_width" style_pad_left="#space_md"
+        style_pad_right="#space_md" ext_click_area="#led_chip_gap_half"><style name="styles.chip_idle"/><bind_style_if_eq name="styles.chip_active" subject="$active_subject" ref_value="$active_value"/></view></component>

@@ -1,0 +1,6 @@
+<?xml version="1.0"?><component><api><prop name="swatch_callback" type="string"/></api><view name="tile_color_grid"
+        extends="lv_obj" width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_xs"
+        style_pad_gap="#swatch_grid_gap" scrollable="false"><repeat count="16"><color_swatch name="tile_color_swatch_${i}"
+                    index="${i}" color_subject="tile_color_swatch_color_${i}" selected_subject="tile_color_selected"
+                    callback="$swatch_callback" size="#swatch_grid_size" hit="#swatch_grid_gap_half"
+                    reach="#swatch_grid_ring_reach" ring="styles.grid_swatch_ring"/></repeat></view></component>

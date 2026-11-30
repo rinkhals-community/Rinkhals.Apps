@@ -1,0 +1,5 @@
+<?xml version="1.0"?><component><api><prop name="icon" type="string" default="wrench"/><prop name="label" type="string" default=""/><prop name="callback" type="string" default=""/><prop name="button_name" type="string" default="calib_tile_button"/><prop name="icon_name" type="string" default="calib_tile_icon"/><prop name="moves_machine" type="string" default="false"/><prop name="disabled_cond" type="string" default="0 eq 1"/></api><view extends="lv_obj" flex_grow="0" style_pad_all="0" scrollable="false"><home_action_tile width="100%"
+                      height="100%" icon="$icon" icon_variant="text" icon_size="#calib_icon_size" label="$label"
+                      callback="$callback" button_name="$button_name" icon_name="$icon_name"
+                      label_hidden_cond="calib_grid_labels eq 0" moves_machine="$moves_machine"
+                      disabled_cond="$disabled_cond"/></view></component>

@@ -1,0 +1,3 @@
+<?xml version="1.0"?><component><api><prop name="callback" type="string"/><prop name="hidden_when" type="string"/><prop name="count_text_subject" type="string"/><prop name="count_hidden_when" type="string" default=""/></api><view extends="preview_icon_button" icon="#icon_debug_step_over" callback="$callback" hidden_when="$hidden_when"><notification_badge name="objects_pick_count"
+                        align="top_right" hidden="true" clickable="false" event_bubble="true" style_bg_color="#primary"
+                        bind_text="$count_text_subject"><bind_flag_if cond="$count_hidden_when" flag="hidden"/></notification_badge></view></component>

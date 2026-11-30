@@ -1,0 +1,6 @@
+<?xml version="1.0"?><component><view name="batch_filament_modal"
+        extends="ui_dialog" width="70%" height="content" align="center" flex_flow="column" style_flex_main_place="start"
+        style_pad_gap="0"><lv_obj width="100%"
+            height="content" style_pad_all="#space_lg" flex_flow="column" style_flex_cross_place="center"
+            style_pad_gap="#space_md"><text_heading name="batch_title" width="100%" bind_text="batch_filament_title_text" style_text_align="center"/><ui_multiselect name="batch_multiselect"/></lv_obj><modal_button_row secondary_variant="secondary"
+                      secondary_text="Cancel" primary_subject="batch_filament_action_text" primary_moves_machine="true"/></view></component>

@@ -1,0 +1,2 @@
+<?xml version="1.0"?><component><view extends="lv_obj" width="100%" height="content" style_pad_all="0" scrollable="false" clickable="false"><bind_flag_if_eq subject="indx_flow_phase" flag="hidden" ref_value="0"/><text_small name="indx_flow_status_line"
+                width="100%" long_mode="wrap" bind_text="indx_flow_status" style_text_color="#text_muted"/></view></component>

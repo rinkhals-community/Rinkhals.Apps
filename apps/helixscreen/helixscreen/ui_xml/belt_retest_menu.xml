@@ -1,0 +1,5 @@
+<?xml version="1.0"?><component><view name="belt_retest_menu" extends="context_menu_backdrop"><context_menu_card title="Re-test" pad_gap="#space_xs"><ui_button name="btn_retest_menu_slot_0"
+                 height="#button_height_sm" icon="refresh" bind_text="bt_slot_0_name" variant="ghost"
+                 style_flex_main_place="start"><event_cb trigger="clicked" callback="belt_retest_menu_a_cb"/></ui_button><ui_button name="btn_retest_menu_slot_1"
+                 height="#button_height_sm" icon="refresh" bind_text="bt_slot_1_name" variant="ghost"
+                 style_flex_main_place="start"><event_cb trigger="clicked" callback="belt_retest_menu_b_cb"/></ui_button></context_menu_card></view></component>

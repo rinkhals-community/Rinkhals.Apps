@@ -22,6 +22,10 @@ FORGEX_CHROOT="/data/.mod/.forge-x"
 # Backlight control script path (INSIDE the chroot, not on the host)
 FORGEX_BACKLIGHT="/root/printer_data/py/backlight.py"
 
+# Forge-X settings reader and the file it reads (INSIDE the chroot)
+FORGEX_ZCONF="/opt/config/mod/.shell/commands/zconf.sh"
+FORGEX_VARIABLES="/opt/config/mod_data/variables.cfg"
+
 # Boot splash ownership. ForgeX 1.4.2 replaced its static boot images with a
 # persistent `splash` daemon that owns /dev/fb0 and page-flips, started by
 # S00init and stopped only by S99root. S90helixscreen starts helix-splash
@@ -38,7 +42,11 @@ FORGEX_BACKLIGHT="/root/printer_data/py/backlight.py"
 # still reports 1.4.1, and tag 1.3.1 ships a version.txt reading 1.3.0.
 #
 # Sourced at file scope by both helixscreen.init and helix-launcher.sh, so one
-# assignment covers both. An explicit HELIX_NO_SPLASH in the environment wins.
+# assignment covers both: every consumer reads it in the shell that did the
+# sourcing (helixscreen.init's early-splash decision, the launcher's splash
+# blocks). Assigned, deliberately not exported: the launcher inherits the init
+# script's environment, and an exported value here arrives as "already set"
+# ahead of helixscreen.env, outranking the operator's file.
 FORGEX_SPLASH_BIN="${FORGEX_SPLASH_BIN:-/opt/config/mod/.bin/exec/splash}"
 if [ -z "${HELIX_NO_SPLASH}" ]; then
     if [ -x "$FORGEX_SPLASH_BIN" ]; then
@@ -46,7 +54,6 @@ if [ -z "${HELIX_NO_SPLASH}" ]; then
     else
         HELIX_NO_SPLASH=0
     fi
-    export HELIX_NO_SPLASH
 fi
 
 # ForgeX 1.4.2 introduced netd, which owns every network decision in non-Stock
@@ -159,11 +166,18 @@ platform_stop_competing_uis() {
 # ForgeX may leave the backlight off when display mode is STOCK or during
 # boot transitions. We explicitly set it to 100% before starting HelixScreen.
 # The backlight.py script uses ioctl calls that must run inside the chroot.
+# A payload install runs this script from inside the chroot already, where
+# the chroot's root is "/" and the script's own path resolves directly.
 platform_enable_backlight() {
     local full_backlight_path="${FORGEX_CHROOT}${FORGEX_BACKLIGHT}"
     if [ -d "$FORGEX_CHROOT" ] && [ -x "$full_backlight_path" ]; then
         echo "Enabling backlight via ForgeX chroot..."
         /usr/sbin/chroot "$FORGEX_CHROOT" "$FORGEX_BACKLIGHT" 100 2>/dev/null || true
+        return 0
+    fi
+    if [ -x "$FORGEX_BACKLIGHT" ]; then
+        echo "Enabling backlight via ForgeX backlight script..."
+        "$FORGEX_BACKLIGHT" 100 2>/dev/null || true
         return 0
     fi
 
@@ -176,16 +190,21 @@ platform_enable_backlight() {
 # initializing causes severe swap thrashing. By waiting here with only the
 # lightweight splash screen running, moonraker can start without memory
 # competition, dramatically improving total boot time.
+#
+# Only on ForgeX, which has the memory constraints. A payload install runs this
+# from inside the chroot, where the host's chroot path does not exist but
+# zconf.sh resolves directly.
 platform_wait_for_services() {
-    # Only wait on ForgeX -- it has the memory constraints
-    if [ ! -d "$FORGEX_CHROOT" ]; then
-        return 0
-    fi
-
     # Check if moonraker is even enabled (ForgeX can disable it)
     local moonraker_disabled
-    moonraker_disabled=$(/usr/sbin/chroot "$FORGEX_CHROOT" /bin/sh -c \
-        'cd / 2>/dev/null; /opt/config/mod/.shell/commands/zconf.sh /opt/config/mod_data/variables.cfg --get "disable_moonraker" "0"' 2>/dev/null) || true
+    if [ -d "$FORGEX_CHROOT" ]; then
+        moonraker_disabled=$(/usr/sbin/chroot "$FORGEX_CHROOT" /bin/sh -c \
+            "cd / 2>/dev/null; $FORGEX_ZCONF $FORGEX_VARIABLES --get disable_moonraker 0" 2>/dev/null) || true
+    elif [ -x "$FORGEX_ZCONF" ]; then
+        moonraker_disabled=$(cd / 2>/dev/null; "$FORGEX_ZCONF" "$FORGEX_VARIABLES" --get disable_moonraker 0 2>/dev/null) || true
+    else
+        return 0
+    fi
     if [ "$moonraker_disabled" = "1" ]; then
         echo "Moonraker disabled, skipping wait"
         return 0
@@ -290,7 +309,7 @@ platform_start_wpa_supplicant() {
 # This must happen BEFORE stopping competing UIs or enabling backlight, because
 # ForgeX's screen.sh could run at any time via Klipper's delayed_gcode.
 platform_pre_start() {
-    export HELIX_CACHE_DIR="${HELIX_CACHE_DIR:-/data/helixscreen/cache}"
+    export HELIX_CACHE_DIR="${HELIX_CACHE_DIR:-/data/.helixscreen/cache}"
 
     # Logging policy: write to flash (/data is ext4 with ~4.6 GB free), NOT
     # to /tmp. AD5M has only ~107 MB RAM and /tmp is a 54 MB tmpfs — under
@@ -299,10 +318,10 @@ platform_pre_start() {
     # (Yocto convention), so spdlog's syslog target also lands in RAM. Force
     # the file sink to flash to bypass both paths.
     export HELIX_LOG_DEST="${HELIX_LOG_DEST:-file}"
-    export HELIX_LOG_FILE="${HELIX_LOG_FILE:-/data/helixscreen/logs/helix.log}"
+    export HELIX_LOG_FILE="${HELIX_LOG_FILE:-/data/.helixscreen/logs/helix.log}"
     export HELIX_LOG_ROTATE_BYTES="${HELIX_LOG_ROTATE_BYTES:-1048576}"
     export HELIX_LOG_ROTATE_FILES="${HELIX_LOG_ROTATE_FILES:-3}"
-    mkdir -p "/data/helixscreen/logs" 2>/dev/null || true
+    mkdir -p "/data/.helixscreen/logs" 2>/dev/null || true
 
     touch /tmp/helixscreen_active
     platform_start_netd
