@@ -9,7 +9,7 @@ set -eu
 # moves the pins through the "track" block in app.json.
 
 KLIPPER_VERSION=8d09e0c0e07d8edab0d54cbe0962784138c98c45
-ACEPRO_VERSION=4f61299b2a361381333895a7892df33673300b17
+ACEPRO_VERSION=344d7a4d56a886d9eaec74a5acc9dea4509d7632
 
 APP=/apps/vanilla-klipper
 
