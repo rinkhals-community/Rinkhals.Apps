@@ -3,7 +3,7 @@
 
     "name": "Cloudflare Tunnel",
     "description": "Manages Cloudflare tunnels for remote access to the printer",
-    "version": "2026.11.2",
+    "version": "2026.12.0",
     "depends": [],
 
     "upstream": {
