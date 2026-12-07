@@ -7,7 +7,7 @@ mkdir /work
 cd /work
 
 
-OCTOAPP_VERSION=3.2.5
+OCTOAPP_VERSION=3.2.6
 OCTOAPP_DIRECTORY=/apps/octoapp
 
 

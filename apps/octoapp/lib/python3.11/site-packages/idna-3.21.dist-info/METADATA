@@ -1,9 +1,9 @@
 Metadata-Version: 2.5
 Name: idna
-Version: 3.20
+Version: 3.21
 Summary: Internationalized Domain Names in Applications (IDNA)
 Author-email: Kim Davies <kim+pypi@gumleaf.org>
-Requires-Python: >=3.9
+Requires-Python: >=3.10
 Description-Content-Type: text/markdown
 License-Expression: BSD-3-Clause
 Classifier: Development Status :: 5 - Production/Stable
@@ -13,7 +13,6 @@ Classifier: Operating System :: OS Independent
 Classifier: Programming Language :: Python
 Classifier: Programming Language :: Python :: 3
 Classifier: Programming Language :: Python :: 3 :: Only
-Classifier: Programming Language :: Python :: 3.9
 Classifier: Programming Language :: Python :: 3.10
 Classifier: Programming Language :: Python :: 3.11
 Classifier: Programming Language :: Python :: 3.12
@@ -152,7 +151,7 @@ the tool exits with a non-zero status if any conversion failed.
 
 ## Additional Notes
 
-* **Python version support**. This library supports Python 3.9 and higher.
+* **Python version support**. This library supports Python 3.10 and higher.
   As this library serves as a low-level toolkit for a variety of
   applications, we strive to support all versions of Python that are
   not beyond end-of-life. Free-threaded Python is also supported,
